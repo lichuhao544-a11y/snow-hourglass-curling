@@ -149,11 +149,11 @@ class SnowHourglassGame {
 
     this.camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.25, 420);
 
-    // 柔和冷月主光 + 暖色补光（阴影图尺寸严格封顶 1024）
-    this.ambientLight = new THREE.HemisphereLight(0x7c9ec2, 0x2a2420, 0.72);
+    // 柔和冷月主光 + 暖色补光（压低冷环境光突出暖琥珀灯窗反差，阴影图封顶 1024）
+    this.ambientLight = new THREE.HemisphereLight(0x527499, 0x1a1714, 0.54);
     this.scene.add(this.ambientLight);
 
-    this.moonLight = new THREE.DirectionalLight(0xc2dcf7, 1.02);
+    this.moonLight = new THREE.DirectionalLight(0xa8cef5, 0.88);
     this.moonLight.position.set(-16, 28, 18);
     this.moonLight.castShadow = true;
     this.moonLight.shadow.mapSize.width = this.config.PERF_BUDGET.shadowMapSize;
@@ -167,7 +167,7 @@ class SnowHourglassGame {
     this.moonLight.shadow.bias = -0.0005;
     this.scene.add(this.moonLight);
 
-    this.warmRimLight = new THREE.DirectionalLight(0xffb45c, 0.48);
+    this.warmRimLight = new THREE.DirectionalLight(0xffa642, 0.62);
     this.warmRimLight.position.set(22, 12, -16);
     this.scene.add(this.warmRimLight);
 
@@ -234,14 +234,29 @@ class SnowHourglassGame {
     this.trajTargetRing.visible = false;
     this.hourglassWorldRoot.add(this.trajTargetRing);
 
-    // 雪面明亮刷冰轨迹（InstancedMesh 抛光高亮冰带，在俯视与封面下极其清晰）
+    // 雪面明亮刷冰轨迹（带羽化光泽渐变的晶莹冰蓝亮线，在俯视与封面下极其自然醒目）
+    const trailCanvas = document.createElement('canvas');
+    trailCanvas.width = 64;
+    trailCanvas.height = 64;
+    const tctx = trailCanvas.getContext('2d');
+    const tgrad = tctx.createLinearGradient(0, 0, 64, 0);
+    tgrad.addColorStop(0.0, 'rgba(130, 224, 255, 0.0)');
+    tgrad.addColorStop(0.25, 'rgba(166, 236, 255, 0.65)');
+    tgrad.addColorStop(0.5, 'rgba(245, 253, 255, 0.96)');
+    tgrad.addColorStop(0.75, 'rgba(166, 236, 255, 0.65)');
+    tgrad.addColorStop(1.0, 'rgba(130, 224, 255, 0.0)');
+    tctx.fillStyle = tgrad;
+    tctx.fillRect(0, 0, 64, 64);
+    const trailTex = new THREE.CanvasTexture(trailCanvas);
+    if (THREE.sRGBEncoding) trailTex.encoding = THREE.sRGBEncoding;
+
     const maxTrailSegs = 260;
-    const trailGeo = new THREE.PlaneGeometry(0.56, 0.32);
+    const trailGeo = new THREE.PlaneGeometry(0.74, 0.36);
     trailGeo.rotateX(-Math.PI * 0.5);
     const trailMat = new THREE.MeshBasicMaterial({
-      color: 0xe6f9ff,
+      map: trailTex,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.92,
       depthWrite: false,
     });
     this.brushTrailInst = new THREE.InstancedMesh(trailGeo, trailMat, maxTrailSegs);
@@ -287,13 +302,13 @@ class SnowHourglassGame {
     }
     this.villageAssembly = this.assets.buildVillage(this.hourglassWorldRoot, lv, { snowLevel: this.physics.world.snowLevel });
 
-    // 应用关卡专属冷暖配色与灯光参数
+    // 应用关卡专属冷暖配色与灯光参数（保持微距黄昏冷调与暖琥珀窗光的高对比度）
     this.scene.background = new THREE.Color(lv.palette.skyTop);
     this.scene.fog.color.setHex(lv.palette.fogColor);
     this.ambientLight.color.setHex(lv.palette.ambientColor);
-    this.ambientLight.intensity = lv.palette.ambientIntensity;
+    this.ambientLight.intensity = lv.palette.ambientIntensity * 0.72;
     this.moonLight.color.setHex(lv.palette.moonColor);
-    this.moonLight.intensity = lv.palette.moonIntensity;
+    this.moonLight.intensity = lv.palette.moonIntensity * 0.86;
     this.warmRimLight.color.setHex(lv.palette.warmLightColor);
   }
 
@@ -662,28 +677,34 @@ class SnowHourglassGame {
     playRealShot('ai', 0.16, 5.65, -0.25, false);
 
     if (shotName === 'cover') {
-      // 第 8 投：蓝队带明亮刷冰轨迹滑向洞口中途定格（封面同时展示刷冰亮线、红蓝对峙、下球积雪与已入洞壶、铭牌与 HUD）
+      // 第 8 投：蓝队带明亮刷冰轨迹滑向洞口中途定格；雪量设为 32% 清晰呈现 SNOW THINNING — ICE GETTING FASTER
       playRealShot('player', -0.06, 5.25, 0.45, true, 1.45);
+      this.physics.world.snowLevel = 0.32;
       this.phase = 'sliding-player';
       this.hideControlsForShot = true;
       this.cameraCtrl.snapToMode('overview');
-      // 微调封面外部展示机位：确保高角度整只沙漏+俯视五要素均极清晰可读
-      this.camera.position.set(8.2, 23.8, 33.0);
-      this.camera.lookAt(0, -6.4, 0.0);
+      // 完整呈现双球玻璃沙漏、俯视冰道五要素、细颈雪流、下球积雪与已入洞壶、底部木框黄铜铭牌
+      this.camera.position.set(0.0, 22.8, 51.5);
+      this.camera.lookAt(0, -6.2, 0.0);
       this.hud.updateIntroVisuals(false, 4, 0);
       this.syncVisualsAndPlaque();
+      if (this.hud.el.turnBanner) {
+        this.hud.el.turnBanner.textContent = 'SNOW THINNING — ICE GETTING FASTER';
+      }
       this.updateDynamicMeshes(0.016);
       return;
     }
 
     if (shotName === 'flip') {
-      // 翻转沙漏瞬间：整只沙漏倾斜 52°、巨人手影淡入、雪花倒灌
+      // 翻转沙漏瞬间：整只沙漏完整框在画面内倾斜 42°、巨人手影淡入、雪花向上倒灌
       this.phase = 'flip';
-      this.flipProgress = 0.42;
-      this.hourglassPivot.rotation.z = Math.PI * 0.31;
-      this.hourglassPivot.rotation.x = 0.14;
+      this.flipProgress = 0.45;
+      this.hourglassPivot.rotation.z = 0.72;
+      this.hourglassPivot.rotation.x = 0.10;
       this.hideControlsForShot = true;
       this.cameraCtrl.snapToMode('flip');
+      this.camera.position.set(5.0, 3.2, 58.0);
+      this.camera.lookAt(0.0, -5.8, 0.0);
       this.hud.updateIntroVisuals(false, 4, 0);
       this.syncVisualsAndPlaque();
       this.updateDynamicMeshes(0.016);
@@ -693,12 +714,13 @@ class SnowHourglassGame {
     if (shotName === 'play') {
       // 球内低机位实拍：蓝队壶带着鲜明刷冰轨迹与双侧刷冰队员逼近洞口，清晰展现“在沙漏里面打冰壶”
       const active = playRealShot('player', -0.07, 5.35, 0.55, true, 1.55);
+      this.physics.world.snowLevel = 0.34;
       this.phase = 'sliding-player';
       this.physics.world.sweepActive = true;
       this.hideControlsForShot = false;
       this.cameraCtrl.snapToMode('aim');
-      this.camera.position.set(1.2, 7.2, 12.6);
-      this.camera.lookAt(active.x * 0.3, -0.35, -1.2);
+      this.camera.position.set(1.0, 6.8, 12.2);
+      this.camera.lookAt(active.x * 0.25, -0.25, -1.6);
       this.hud.updateIntroVisuals(false, 4, 0);
       this.syncVisualsAndPlaque();
       this.updateDynamicMeshes(0.016);

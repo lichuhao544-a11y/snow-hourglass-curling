@@ -256,12 +256,13 @@ class CurlingPhysicsEngine {
 
         if (s.state === 'sinking') {
           s.sinkAnimProgress = Math.min(1, s.sinkAnimProgress + subDt * 1.35);
-          // 顺沙漏细颈下坠并自然散落在下半球雪丘收集区
+          // 顺沙漏细颈下坠并自然散落在下半球雪丘收集区前坡表面（外部展示机位一眼可见）
           const p = s.sinkAnimProgress;
           const ease = p * p * (3 - 2 * p);
           s.x += (s.sinkLandX - s.x) * Math.min(1, subDt * 3.8);
           s.z += (s.sinkLandZ - s.z) * Math.min(1, subDt * 3.8);
-          s.y = -ease * (Math.abs(cfg.HOURGLASS.lowerFloorY) - 1.6);
+          const targetY = cfg.HOURGLASS.lowerFloorY + 3.6 + (s.sinkLandYOffset || 0);
+          s.y = ease * targetY;
           s.angle += s.spin * 6.0 * subDt;
           if (s.sinkAnimProgress >= 1) {
             s.state = 'sunk';
@@ -530,12 +531,13 @@ class CurlingPhysicsEngine {
         if (stone.sinkHoldTimer >= P.sinkHoldTime) {
           stone.state = 'sinking';
           stone.sinkAnimProgress = 0;
-          // 在下半球收集区按序号错开落点，避免叠在一起
+          // 在下半球雪丘前坡表面错开落点，既不重叠又能透过玻璃看清收集区已入洞冰壶
           const idx = world.sunkHistory.length;
-          const ringAngle = idx * 2.39996; // 黄金角均匀分布
-          const ringRadius = Math.min(4.8, 0.85 + Math.sqrt(idx) * 0.78);
-          stone.sinkLandX = Math.cos(ringAngle) * ringRadius;
-          stone.sinkLandZ = Math.sin(ringAngle) * ringRadius;
+          const arcAngle = 0.45 + (idx % 5) * 0.56;
+          const ringRadius = 4.6 + Math.floor(idx / 5) * 1.5;
+          stone.sinkLandX = Math.cos(arcAngle) * ringRadius * (idx % 2 === 0 ? 1 : -1);
+          stone.sinkLandZ = Math.abs(Math.sin(arcAngle) * ringRadius) + 2.6;
+          stone.sinkLandYOffset = (idx % 3) * 0.45;
           world.sunkHistory.push({
             stoneId: stone.id,
             team: stone.team,

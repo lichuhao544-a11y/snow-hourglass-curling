@@ -405,23 +405,23 @@ class HourglassHudController {
     this.el.settleContent.innerHTML = `
       <div class="settle-head">
         <div class="settle-kicker">END ${summary.endNumber} SETTLEMENT · ${summary.ruleMode.toUpperCase()}</div>
-        <h2>${matchComplete ? (matchWinner === 'player' ? '🏆 整场胜利！BLUE HEARTH' : '整场惜败 · CRIMSON PINE') : winLabel}</h2>
-        <div class="settle-sub">${reasonMap[summary.reason] || summary.reason} · 双方投壶 ${summary.throwsTaken.player} : ${summary.throwsTaken.ai}${summary.lastPairUsed ? '（已触发 LAST PAIR 补齐）' : ''}</div>
+        <h2>${matchComplete ? (matchWinner === 'player' ? '🏆 VICTORY · 蓝队整场胜出' : 'MATCH COMPLETE · 红队胜出') : `${summary.winner === 'player' ? 'BLUE WINS END' : 'RED WINS END'} · ${winLabel}`}</h2>
+        <div class="settle-sub">${reasonMap[summary.reason] || summary.reason} · Throws ${summary.throwsTaken.player} : ${summary.throwsTaken.ai}${summary.lastPairUsed ? ' · LAST PAIR EQUALIZED' : ''}</div>
       </div>
       <table class="settle-table">
         <thead>
-          <tr><th>得分项</th><th class="blue">蓝队 BLUE</th><th class="red">红队 RED</th></tr>
+          <tr><th>Scoring Breakdown · 得分项</th><th class="blue">BLUE 蓝队</th><th class="red">RED 红队</th></tr>
         </thead>
         <tbody>
-          <tr><td>入洞锁定（3 分/壶）</td><td>${bp.sinkCount} 壶 · <strong>+${bp.sinkPts}</strong></td><td>${ba.sinkCount} 壶 · <strong>+${ba.sinkPts}</strong></td></tr>
-          <tr><td>内圈停留（2 分/壶）</td><td>${bp.innerCount} 壶 · <strong>+${bp.innerPts}</strong></td><td>${ba.innerCount} 壶 · <strong>+${ba.innerPts}</strong></td></tr>
-          <tr><td>外圈停留（1 分/壶）</td><td>${bp.outerCount} 壶 · <strong>+${bp.outerPts}</strong></td><td>${ba.outerCount} 壶 · <strong>+${ba.outerPts}</strong></td></tr>
-          <tr class="total-row"><td>本局得分</td><td class="blue">${summary.awarded.player}</td><td class="red">${summary.awarded.ai}</td></tr>
-          <tr class="cum-row"><td>累计总分</td><td class="blue">${summary.cumulative.player}</td><td class="red">${summary.cumulative.ai}</td></tr>
+          <tr><td>Sunk Through Neck · 入洞锁定 (3 pts)</td><td>${bp.sinkCount} · <strong>+${bp.sinkPts}</strong></td><td>${ba.sinkCount} · <strong>+${ba.sinkPts}</strong></td></tr>
+          <tr><td>Inner Ring · 内圈停留 (2 pts)</td><td>${bp.innerCount} · <strong>+${bp.innerPts}</strong></td><td>${ba.innerCount} · <strong>+${ba.innerPts}</strong></td></tr>
+          <tr><td>Outer Ring · 外圈停留 (1 pt)</td><td>${bp.outerCount} · <strong>+${bp.outerPts}</strong></td><td>${ba.outerCount} · <strong>+${ba.outerPts}</strong></td></tr>
+          <tr class="total-row"><td>End Total · 本局得分</td><td class="blue">${summary.awarded.player}</td><td class="red">${summary.awarded.ai}</td></tr>
+          <tr class="cum-row"><td>Match Score · 累计总分</td><td class="blue">${summary.cumulative.player}</td><td class="red">${summary.cumulative.ai}</td></tr>
         </tbody>
       </table>
       <div class="settle-foot">
-        <span>下局后手 Hammer：<strong>${summary.nextHammer === 'player' ? '蓝队 (YOU)' : '红队 (AI)'}</strong></span>
+        <span>Next Hammer 下局后手：<strong>${summary.nextHammer === 'player' ? 'BLUE (YOU)' : 'RED (AI)'}</strong></span>
         <button id="btn-settle-next" class="primary-btn launch">${actionBtnLabel}</button>
       </div>
     `;

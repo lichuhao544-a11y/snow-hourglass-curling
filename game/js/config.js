@@ -45,17 +45,17 @@ const SHEET_CONFIG = {
  * 沙漏宏观几何契约（用于相机路径、外部展示机位、下球收集区与 Codex 资产对齐）
  */
 const HOURGLASS_CONFIG = {
-  villageRadius: 16.8,     // 上半球微缩村庄雪盘半径
-  bulbRadius: 19.6,        // 玻璃球最大半径
+  villageRadius: 16.4,     // 上半球微缩村庄雪盘半径
+  bulbRadius: 19.2,        // 玻璃球最大半径
   upperDeckY: 0.0,         // 上半球冰台高度
-  upperDomeTopY: 16.8,     // 上半球顶部收口高度
-  neckY: -9.8,             // 沙漏细颈中心高度
-  neckRadius: 1.38,        // 细颈通道半径（大于洞口便于冰壶与雪流落入下球）
-  lowerCenterY: -19.2,     // 下半球中心高度
-  lowerFloorY: -26.2,      // 下半球底部积雪基座高度
-  plaqueY: -28.6,          // 木底座铭牌中心高度
-  baseRadius: 18.8,        // 上下木底座半径
-  pillarRadius: 17.6,      // 四根木框立柱分布半径
+  upperDomeTopY: 14.2,     // 上半球顶部收口高度
+  neckY: -6.8,             // 沙漏细颈中心高度（黄金比例紧凑双球）
+  neckRadius: 1.55,        // 细颈通道半径（大于洞口便于冰壶与雪流落入下球）
+  lowerCenterY: -13.6,     // 下半球中心高度
+  lowerFloorY: -19.2,      // 下半球底部积雪基座高度
+  plaqueY: -21.2,          // 木底座铭牌中心高度
+  baseRadius: 18.4,        // 上下木底座半径
+  pillarRadius: 17.5,      // 四根木框立柱分布半径
   pillarCount: 4,
 };
 
