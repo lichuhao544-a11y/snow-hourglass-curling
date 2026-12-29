@@ -85,12 +85,12 @@ const PHYSICS_CONFIG = {
   frictionMaxClamp: 0.36,
 
   // 旋转弧线（Curl）与刷冰（Sweep）
-  curlBaseAccel: 0.44,     // 弧线基准横向加速度
-  curlLowSpeedBoost: 0.95, // 减速末段更明显拐弯
+  curlBaseAccel: 0.68,     // 弧线基准横向加速度（满旋约 0.9~1.4m 肉眼可见冰壶弧线）
+  curlLowSpeedBoost: 1.15, // 减速末段更明显拐弯
   curlSpeedScale: 0.38,
-  sweepFrictionFactor: 0.72,  // 刷冰降低 28% 局部摩擦，明显滑得更远
-  sweepCurlFactor: 0.36,      // 刷冰显著减小 64% 弯线，实现肉眼可见的“刷直”
-  sweepEnergyMax: 4.2,        // 每壶最多有效刷冰秒数
+  sweepFrictionFactor: 0.70,  // 刷冰降低 30% 局部摩擦，明显滑得更远
+  sweepCurlFactor: 0.16,      // 刷冰熔出微水膜显著拉直轨迹（削减 84% 横向咬冰弯线）
+  sweepEnergyMax: 4.5,        // 每壶最多有效刷冰秒数
   brushTrailSampleDist: 0.18, // 刷冰亮线采样间距（米）
 
   // 入洞三参数（必须同时满足半径 + 速度阈值 + 持续时间，高速壶掠过洞口不进）
@@ -480,8 +480,8 @@ const LEVELS_CONFIG = [
       frictionScale: 0.95,
       curlScale: 1.0,
       drainScale: 1.04,
-      windX: 0.24,
-      windPulseAmp: 0.07,
+      windX: 0.32,
+      windPulseAmp: 0.08,
       windPulsePeriod: 7.5,
       asymmetryX: 0.0,
       chimePeriod: 0.0,

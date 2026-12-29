@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snow Hourglass Curling · 雪沙漏冰壶</title>
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Snow Hourglass Curling 3D curling rink inside a snow hourglass"></canvas>
+  <div id="glass-flash" aria-hidden="true"></div>
+
+  <!-- 入场动画极简层（前 3 幕不显示游戏 HUD，随时点击或按空格跳过） -->
+  <div id="intro-overlay" class="hidden">
+    <div id="intro-caption">壁炉火光摇曳 · 桌上的雪沙漏悄然苏醒</div>
+    <button id="btn-skip-intro" type="button">跳过入场动画 · SKIP [Space]</button>
+  </div>
+
+  <!-- 游戏克制角落 HUD -->
+  <div id="hud-root" class="hud-hidden">
+    <div class="hud-top">
+      <!-- 左上：关卡、End、Hammer、蓝红比分与余壶 -->
+      <div class="hud-card scoreboard-card">
+        <div class="card-meta-row">
+          <span id="hud-level-name" class="level-title">1/8 松林木屋 · Pine Lodge Dusk</span>
+        </div>
+        <div id="hud-level-tag" class="mechanic-tag">STANDARD ICE · BALANCED SNOW</div>
+        <div class="badges-row">
+          <span id="hud-end-badge" class="badge end">END 1/4</span>
+          <span id="hud-hammer-badge" class="badge hammer blue">HAMMER · BLUE</span>
+          <span id="hud-rule-pill" class="badge rule">POINTS (3/2/1)</span>
+        </div>
+        <div class="scores-grid">
+          <div class="team-col">
+            <div class="team-head">
+              <span class="team-label blue">BLUE</span>
+              <span id="score-blue" class="team-score">0</span>
+            </div>
+            <div id="stones-blue" class="stone-dots"></div>
+          </div>
+          <div class="score-sep">:</div>
+          <div class="team-col right">
+            <div class="team-head">
+              <span id="score-red" class="team-score">0</span>
+              <span class="team-label red">RED</span>
+            </div>
+            <div id="stones-red" class="stone-dots"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 中上：极简回合操作提示 -->
+      <div id="hud-turn-banner">蓝队投壶 · A/D 瞄准 · W/S 力度 · Q/E 旋转 · Space 发射</div>
+
+      <!-- 右上：雪层厚度时钟、LAST PAIR 标识与功能键 -->
+      <div class="hud-card clock-card">
+        <div class="clock-head">
+          <span style="font-size:11px;letter-spacing:0.08em;color:#e0b972;font-weight:700;">SNOW HOURGLASS</span>
+          <span id="snow-pct" class="snow-pct-label">100%</span>
+        </div>
+        <div class="snow-bar-track">
+          <div id="snow-bar-fill"></div>
+        </div>
+        <div id="snow-status">SNOW CLOCK · 滑行消耗</div>
+        <div id="last-pair-flag" class="hidden">LAST PAIR · 最后一轮补齐投壶次数</div>
+        <div class="icon-toolbar">
+          <button id="btn-view" class="icon-btn" type="button" title="切换机位 [V]">视角 V</button>
+          <button id="btn-bracket" class="icon-btn" type="button" title="12 队锦标赛 [T]">锦标赛 T</button>
+          <button id="btn-settings" class="icon-btn" type="button" title="规则/选关/AI [Esc]">设置</button>
+          <button id="btn-mute" class="icon-btn" type="button" title="静音 [M]">🔊</button>
+        </div>
+        <div id="perf-mini">60 FPS · 0 draws</div>
+      </div>
+    </div>
+
+    <div id="event-toast" class="event-toast" role="status" aria-live="polite"></div>
+
+    <!-- 底部紧凑投壶与刷冰控制栏 -->
+    <div id="control-bar" class="hidden">
+      <div id="preset-row"></div>
+      <div class="sliders-action-row">
+        <div class="slider-group">
+          <label><span>瞄准角 A/D</span><strong id="val-angle">0.0°</strong></label>
+          <input id="slider-angle" type="range" min="-0.42" max="0.42" step="0.005" value="0">
+        </div>
+        <div class="slider-group">
+          <label><span>投壶力度 W/S</span><strong id="val-speed">6.45 m/s</strong></label>
+          <input id="slider-speed" type="range" min="3.0" max="10.6" step="0.05" value="6.45">
+        </div>
+        <div class="slider-group">
+          <label><span>旋转弧线 Q/E</span><strong id="val-spin">右旋 ↻ 35%</strong></label>
+          <input id="slider-spin" type="range" min="-1" max="1" step="0.05" value="0.35">
+        </div>
+        <button id="btn-primary-action" class="primary-btn launch" type="button" data-mode="launch">LAUNCH · 投壶</button>
+      </div>
+      <div id="sweep-energy-wrap" class="hidden">
+        <div id="sweep-energy-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置 / 双规则切换 / 8 关 / 5 AI 浮层 -->
+  <div id="modal-settings" class="modal-backdrop hidden">
+    <div class="modal-panel">
+      <h3>
+        <span>赛制设置 · SETTINGS</span>
+        <button id="btn-close-settings" class="ghost-btn" type="button">关闭</button>
+      </h3>
+      <div class="field-row">
+        <label for="select-rule-mode">胜负规则模式（双规则实时切换）</label>
+        <select id="select-rule-mode">
+          <option value="points">Points 积分闭环（默认：入洞即时锁 3 分 / 内圈 2 分 / 外圈 1 分 / 流干补齐 / 同分加赛）</option>
+          <option value="suddenSink">Sudden Sink 绝杀模式（先精准控速入洞者直接赢下本 End）</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <label for="select-level">8 关微缩雪境（每关独立物理机制）</label>
+        <select id="select-level"></select>
+      </div>
+      <div class="field-row">
+        <label for="select-skip">5 档 AI Skip 难度（同源物理轨迹搜索）</label>
+        <select id="select-skip"></select>
+      </div>
+      <div style="font-size:12px;color:#a5bacd;line-height:1.6;margin-top:8px;">
+        <div><strong>实测性能：</strong><span id="settings-perf-detail">--</span></div>
+        <div><strong>操作提示：</strong>键盘 A/D 瞄准、W/S 力度、Q/E 旋转、1-6 瞄准预设、Space 投壶；滑行时按住 Space 或鼠标左键刷冰弯线。</div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-replay-intro" class="ghost-btn" type="button">重播入场动画</button>
+        <button id="btn-apply-settings" class="primary-btn launch" type="button">应用并开新局</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- End 结算战报弹窗 -->
+  <div id="modal-settle" class="modal-backdrop hidden">
+    <div class="modal-panel" id="settle-content"></div>
+  </div>
+
+  <!-- 12 队锦标赛可视化 Bracket 弹窗 -->
+  <div id="modal-bracket" class="modal-backdrop hidden">
+    <div class="modal-panel wide">
+      <h3>
+        <span>12 队雪沙漏锦标赛 · 12-TEAM HOURGLASS CUP</span>
+        <button id="btn-close-bracket" class="ghost-btn" type="button">关闭</button>
+      </h3>
+      <div id="bracket-content"></div>
+    </div>
+  </div>
+
+  <!-- Vendored Three.js（单一 *.min.js，离线零网络请求，兼容 file:// 与静态 HTTP） -->
+  <script defer src="./vendor/three.min.js"></script>
+  <!-- 按契约顺序加载游戏本体模块（若 Codex 合并 assets.js，可置于 assetLoader.js 之前） -->
+  <script defer src="./js/config.js"></script>
+  <script defer src="./js/rng.js"></script>
+  <script defer src="./js/physics.js"></script>
+  <script defer src="./js/rules.js"></script>
+  <script defer src="./js/ai.js"></script>
+  <script defer src="./js/audio.js"></script>
+  <script defer src="./js/assetLoader.js"></script>
+  <script defer src="./js/camera.js"></script>
+  <script defer src="./js/input.js"></script>
+  <script defer src="./js/ui.js"></script>
+  <script defer src="./js/main.js"></script>
+</body>
+</html>
