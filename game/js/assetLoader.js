@@ -1,16 +1,6 @@
 /**
- * game/js/assetLoader.js — Codex 美术资产桥接层与同名占位微缩场景构建器
- *
- * 接口契约（与 Codex 资产模块严格对齐，签名不可擅改）：
- * - buildVillage(scene, levelConfig, snowState) -> THREE.Group
- * - buildHourglass(scene, snowState) -> THREE.Group
- * - buildCabinInterior(scene) -> THREE.Group
- * - updateSnowVisuals(refs, snowState) -> void
- *
- * 合并机制：
- * - 若 window.SnowHourglassAssets（由 Codex 交付的 assets.js 注册）存在对应构建函数，则直接委托调用 Codex 真资产；
- * - 合并前由本文件内的程序化微缩占位函数同名顶替，保持冷蓝灰雪地 + 暖琥珀灯窗 + 雕花胡桃木沙漏框 + Fresnel 玻璃质感，
- *   全部大批量元素（冷杉、围栏、雪粒、观众）使用 InstancedMesh，确保桌面 Chrome 稳定 60fps 与低 draw calls。
+ * SnowHourglassAssets 构建冰台、沙漏与内景。桥接层挂接场景，返回 group、refs、external。
+ * 松林木屋使用专属景观，其余场地继续使用现有的通用景观与关卡配置。
  */
 
 /** 生成程序化木纹/石板/冰面/雪纹 CanvasTexture，杜绝塑料感平涂 */
@@ -91,14 +81,18 @@ function createProceduralTexture(kind, seed = 1) {
       ctx.stroke();
     }
   } else if (kind === 'granite') {
-    ctx.fillStyle = '#5e656f';
+    ctx.fillStyle = '#47464b';
     ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 2400; i++) {
+    for (let i = 0; i < 9400; i++) {
       const x = rand() * 256;
       const y = rand() * 256;
-      const c = 45 + Math.floor(rand() * 135);
+      const c = 32 + Math.floor(rand() * 175);
       ctx.fillStyle = `rgb(${c},${c + 2},${c + 5})`;
-      ctx.fillRect(x, y, 2.5, 2.5);
+      ctx.fillRect(x,y,.34+rand()*2,1+rand()*5);
+    }
+    for (let i=0;i<115;i++){
+      ctx.fillStyle='rgba(238,226,203,.25)';
+      ctx.fillRect(rand()*256,196+rand()*59,rand()*29,1);
     }
   }
 
@@ -113,7 +107,7 @@ function createProceduralTexture(kind, seed = 1) {
 function createIceSheetCanvasTexture(config, levelConfig) {
   const S = config.SHEET;
   const W = 1024;
-  const H = 2048;
+  const H = Math.round(W * S.halfLength / S.halfWidth);
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -216,7 +210,7 @@ function createIceSheetCanvasTexture(config, levelConfig) {
   // 外环填色 + 描边
   ctx.beginPath();
   ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(40, 102, 156, 0.34)';
+  ctx.fillStyle = 'rgba(13, 77, 151, 0.56)';
   ctx.fill();
   ctx.lineWidth = 10;
   ctx.strokeStyle = 'rgba(32, 92, 146, 0.88)';
@@ -231,7 +225,7 @@ function createIceSheetCanvasTexture(config, levelConfig) {
   // 内环填色 + 描边（2 分）
   ctx.beginPath();
   ctx.arc(cx, cy, rInner, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(182, 64, 54, 0.36)';
+  ctx.fillStyle = 'rgba(189, 41, 44, 0.53)';
   ctx.fill();
   ctx.lineWidth = 10;
   ctx.strokeStyle = 'rgba(176, 56, 48, 0.90)';
@@ -267,6 +261,39 @@ function createIceSheetCanvasTexture(config, levelConfig) {
   ctx.fillStyle = '#070f18';
   ctx.fill();
 
+  if(levelConfig.index===0){
+    // Surface details stay on the ice atlas, including the six lamp pools.
+    const rand=window.SnowHourglassAssets.workshops.seeded(673);
+    ctx.save();
+    for(const z of [-.934,-.35,.388])for(const side of [-1,1]){
+      ctx.save();
+      ctx.translate(toX(side*S.halfWidth*.9),toY((z+.105)*S.halfLength));
+      ctx.scale(1,2.48);
+      const light=ctx.createRadialGradient(0,0,0,0,0,183);
+      light.addColorStop(0,'rgba(255,248,205,.93)');
+      light.addColorStop(.21,'rgba(255,213,141,.64)');
+      light.addColorStop(1,'rgba(255,175,88,0)');
+      ctx.fillStyle=light;ctx.fillRect(-183,-183,366,366);
+      for(let i=0;i<390;i++){
+        ctx.fillStyle='rgba(255,245,220,'+rand()*.65+')';
+        ctx.fillRect((rand()+rand()-1)*118,(rand()+rand()-1)*126,2+rand()*21,rand()*2);
+      }
+      ctx.restore();
+    }
+    for(let i=0;i<2600;i++){
+      const x=W*rand(),y=H*rand(),a=rand()*6.28,d=rand()**3*235;
+      ctx.strokeStyle='rgba(247,252,255,'+(.08+.31*rand())+')';
+      ctx.lineWidth=.38+rand()*1.32;
+      ctx.beginPath();ctx.moveTo(x,y);
+      ctx.quadraticCurveTo(x+.53*d*Math.cos(a+.16),y+.53*d*Math.sin(a+.16),x+d*Math.cos(a),y+d*Math.sin(a));
+      ctx.stroke();
+    }
+    for(let i=0;i<29600;i++){
+      ctx.fillStyle=rand()>.4?'rgba(255,255,255,.42)':'rgba(35,64,96,.13)';
+      ctx.fillRect(W*rand(),H*rand(),rand()*3,rand()*3);
+    }
+    ctx.restore();
+  }
   // 边线木质护栏霜线
   ctx.strokeStyle = 'rgba(235, 245, 255, 0.55)';
   ctx.lineWidth = 14;
@@ -288,7 +315,12 @@ function createPlaqueCanvasRig(config) {
   tex.anisotropy = 4;
   if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
 
+  let lastEngraving = '';
   function update(data) {
+    const key = [data.currentEnd, data.totalEnds, data.hammer, data.playerScore, data.aiScore,
+      Math.round((data.snowLevel ?? 1) * 100), data.lastPairActive, data.caption].join('|');
+    if (key === lastEngraving) return;
+    lastEngraving = key;
     const grad = ctx.createLinearGradient(0, 0, 1024, 256);
     grad.addColorStop(0, '#3a2819');
     grad.addColorStop(0.5, '#593d24');
@@ -389,9 +421,14 @@ function createHourglassGlassMaterial() {
         float warmSide = smoothstep(-0.2, 0.8, vLocalPos.x / 18.0);
         vec3 col = mix(uRimColor, uWarmColor, warmSide * 0.42);
         // 极轻边缘白霜与高光弧线，中央保持高度通透不挡冰道
-        float specBand = smoothstep(0.92, 0.99, abs(sin(vLocalPos.x * 0.14 + vLocalPos.y * 0.05)));
-        float alpha = clamp(fresnel * 0.48 + specBand * 0.10 + uFrostAmount * 0.08, 0.02, 0.56);
-        gl_FragColor = vec4(col + specBand * 0.25, alpha);
+        vec3 reflected=reflect(-normalize(vViewDir), normalize(vNormalWorld));
+        float softbox=pow(max(0.,dot(reflected,normalize(vec3(-.86,.49,.27)))),48.);
+        float hearth=pow(max(0.,dot(reflected,normalize(vec3(.84,.27,.46)))),95.);
+        float glints=pow(max(0.,cos(14.*reflected.x+reflected.y)),26.)*fresnel;
+        float shine=(softbox+hearth+glints*.53)*smoothstep(.04,.13,uFrostAmount);
+        col=mix(col,vec3(1.,.8,.53),min(1.,shine+fresnel*.51));
+        float alpha=clamp(fresnel*.68+shine*.83+uFrostAmount*.09,.012,.91);
+        gl_FragColor=vec4(col+shine*.22,alpha);
       }
     `,
   });
@@ -626,7 +663,7 @@ class AssetLoaderBridge {
       ice: createProceduralTexture('ice', 53),
       granite: createProceduralTexture('granite', 71),
     };
-    this.plaqueRig = createPlaqueCanvasRig(config);
+
     this.usingCodexAssets = false;
   }
 
@@ -640,173 +677,16 @@ class AssetLoaderBridge {
 
   /** 接口 1：构建整只雪沙漏本体（双球玻璃、胡桃木立柱、底座黄铜铭牌、细颈雪流、下球雪丘） */
   buildHourglass(scene, snowState) {
-    const ext = this.getExternalAssets();
-    if (ext && typeof ext.buildHourglass === 'function') {
-      this.usingCodexAssets = true;
-      const group = ext.buildHourglass(scene, snowState);
-      scene.add(group);
-      return { group, refs: group.userData || {}, external: true };
-    }
-
-    const H = this.config.HOURGLASS;
-    const root = new THREE.Group();
-    root.name = 'SnowHourglassAssembly';
-
-    // 1. 双球沙漏玻璃轮廓（LatheGeometry 一次 draw call）
-    const profile = [];
-    const segs = 36;
-    for (let i = 0; i <= segs; i++) {
-      const t = i / segs;
-      const y = H.lowerFloorY + t * (H.upperDomeTopY - H.lowerFloorY);
-      let r;
-      if (y >= H.neckY) {
-        // 上半球（y: -9.8 -> 16.8），在冰台高度 y=0 处最宽约 19.6m
-        const u = (y - H.neckY) / (H.upperDomeTopY - H.neckY);
-        r = H.neckRadius + Math.sin(Math.pow(u, 0.72) * Math.PI * 0.92) * (H.bulbRadius - H.neckRadius);
-        if (u > 0.92) r = Math.max(11.5, r);
-      } else {
-        // 下半球（y: -26.2 -> -9.8）
-        const u = (H.neckY - y) / (H.neckY - H.lowerFloorY);
-        r = H.neckRadius + Math.sin(Math.pow(u, 0.78) * Math.PI * 0.88) * (H.bulbRadius * 0.86 - H.neckRadius);
-      }
-      profile.push(new THREE.Vector2(Math.max(1.2, r), y));
-    }
-    const glassGeo = new THREE.LatheGeometry(profile, 48);
-    const glassMat = createHourglassGlassMaterial();
-    const glassMesh = new THREE.Mesh(glassGeo, glassMat);
-    glassMesh.renderOrder = 10;
-    root.add(glassMesh);
-
-    // 2. 上下车旋胡桃木底座与四根雕花立柱
-    const walnutMat = new THREE.MeshStandardMaterial({
-      map: this.textures.wood,
-      color: 0x5c3c24,
-      roughness: 0.62,
-      metalness: 0.08,
-    });
-    const brassMat = new THREE.MeshStandardMaterial({
-      color: 0xc99c52,
-      roughness: 0.34,
-      metalness: 0.78,
-    });
-
-    const bottomBase = new THREE.Mesh(new THREE.CylinderGeometry(H.baseRadius, H.baseRadius * 1.07, 3.6, 36), walnutMat);
-    bottomBase.position.y = H.lowerFloorY - 1.8;
-    bottomBase.receiveShadow = true;
-    root.add(bottomBase);
-
-    const bottomTrim = new THREE.Mesh(new THREE.TorusGeometry(H.baseRadius * 0.99, 0.36, 12, 48), brassMat);
-    bottomTrim.rotation.x = Math.PI * 0.5;
-    bottomTrim.position.y = H.lowerFloorY;
-    root.add(bottomTrim);
-
-    const topCap = new THREE.Mesh(new THREE.CylinderGeometry(H.baseRadius * 0.88, H.baseRadius * 0.82, 2.2, 36), walnutMat);
-    topCap.position.y = H.upperDomeTopY + 1.0;
-    root.add(topCap);
-
-    // 四根胡桃木立柱（放在斜 45° 方位，避免挡住正前方封面与球内投壶视线）
-    const pillarH = H.upperDomeTopY - H.lowerFloorY + 2.0;
-    const pillarGeo = new THREE.CylinderGeometry(0.62, 0.78, pillarH, 12);
-    for (let i = 0; i < H.pillarCount; i++) {
-      const ang = Math.PI * 0.25 + (i * Math.PI * 2) / H.pillarCount;
-      const px = Math.cos(ang) * H.pillarRadius;
-      const pz = Math.sin(ang) * H.pillarRadius;
-      const pillar = new THREE.Mesh(pillarGeo, walnutMat);
-      pillar.position.set(px, (H.upperDomeTopY + H.lowerFloorY) * 0.5, pz);
-      root.add(pillar);
-
-      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.18, 8, 16), brassMat);
-      collar.rotation.x = Math.PI * 0.5;
-      collar.position.set(px, H.neckY, pz);
-      root.add(collar);
-    }
-
-    // 3. 木底座黄铜铭牌（前侧面向封面机位，尺寸醒目清晰可读）
-    const plaqueMat = new THREE.MeshStandardMaterial({
-      map: this.plaqueRig.texture,
-      roughness: 0.36,
-      metalness: 0.35,
-      emissive: 0x3b260f,
-      emissiveIntensity: 0.65,
-    });
-    const plaqueFront = new THREE.Mesh(new THREE.PlaneGeometry(17.8, 4.45), plaqueMat);
-    plaqueFront.position.set(0, H.lowerFloorY - 2.0, H.baseRadius * 1.07);
-    root.add(plaqueFront);
-
-    // 球内远端巨型铭牌（微缩尺度感：稳稳立在远端松林缺口处，避开顶部 HUD 提示条零遮挡）
-    const plaqueInner = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 2.4), plaqueMat);
-    plaqueInner.position.set(0, 1.95, -14.2);
-    root.add(plaqueInner);
-
-    // 4. 细颈落雪流柱 + 下半球动态积雪锥丘
-    const neckStreamMat = new THREE.MeshStandardMaterial({
-      color: 0xf4faff,
-      emissive: 0x99cced,
-      emissiveIntensity: 0.55,
-      transparent: true,
-      opacity: 0.86,
-      roughness: 0.85,
-    });
-    const neckStream = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.68, 0.34, Math.abs(H.lowerFloorY) - 1.2, 16, 1, true),
-      neckStreamMat,
-    );
-    neckStream.position.y = H.lowerFloorY * 0.5;
-    root.add(neckStream);
-
-    const lowerSnowMat = new THREE.MeshStandardMaterial({
-      map: this.textures.snow,
-      color: 0xdce7f3,
-      roughness: 0.90,
-    });
-    const lowerSnowMound = new THREE.Mesh(new THREE.ConeGeometry(13.8, 9.2, 36), lowerSnowMat);
-    lowerSnowMound.position.y = H.lowerFloorY + 2.4;
-    lowerSnowMound.scale.set(1, 0.45, 1);
-    lowerSnowMound.receiveShadow = true;
-    root.add(lowerSnowMound);
-
-    // 下半球底座暗冰盘
-    const lowerFloor = new THREE.Mesh(
-      new THREE.CylinderGeometry(14.8, 15.2, 0.5, 32),
-      new THREE.MeshStandardMaterial({ color: 0x263442, roughness: 0.85 }),
-    );
-    lowerFloor.position.y = H.lowerFloorY + 0.1;
-    root.add(lowerFloor);
-
-    // 翻转手影（默认隐藏，翻转镜头淡入制造巨人翻转沙漏氛围）
-    const handShadowMat = new THREE.MeshBasicMaterial({
-      color: 0x090b10,
-      transparent: true,
-      opacity: 0.0,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    const handShadow = new THREE.Mesh(new THREE.PlaneGeometry(36, 48), handShadowMat);
-    handShadow.position.set(14, -4, 19);
-    handShadow.rotation.y = -0.35;
-    root.add(handShadow);
-
-    scene.add(root);
-    return {
-      group: root,
-      external: false,
-      refs: {
-        glassMesh,
-        glassMat,
-        neckStream,
-        neckStreamMat,
-        lowerSnowMound,
-        handShadow,
-        handShadowMat,
-        plaqueRig: this.plaqueRig,
-      },
-    };
+    const group = this.getExternalAssets().buildHourglass(scene, snowState);
+    scene.add(group);
+    return {group,refs:group.userData,external:true};
   }
 
   /** 接口 2：构建当前关卡的微缩村庄与中央村中冰湖冰台（全 InstancedMesh 优化） */
   buildVillage(scene, levelConfig, snowState) {
     const ext = this.getExternalAssets();
-    if (ext && typeof ext.buildVillage === 'function') {
+    this.usingCodexAssets=false;
+    if (ext && typeof ext.buildVillage === 'function' && (!ext.supportsLevel || ext.supportsLevel(levelConfig))) {
       this.usingCodexAssets = true;
       const group = ext.buildVillage(scene, levelConfig, snowState);
       scene.add(group);
@@ -1124,71 +1004,9 @@ class AssetLoaderBridge {
 
   /** 接口 3：构建入场动画外部巨人尺度木屋（壁炉、暖桌、书脊、台灯光晕） */
   buildCabinInterior(scene) {
-    const ext = this.getExternalAssets();
-    if (ext && typeof ext.buildCabinInterior === 'function') {
-      this.usingCodexAssets = true;
-      const group = ext.buildCabinInterior(scene);
-      scene.add(group);
-      return { group, refs: group.userData || {}, external: true };
-    }
-
-    const H = this.config.HOURGLASS;
-    const root = new THREE.Group();
-    root.name = 'GiantCabinInterior';
-
-    // 厚重实木桌面（沙漏放置其上）
-    const tableMat = new THREE.MeshStandardMaterial({
-      map: this.textures.wood,
-      color: 0x3b2517,
-      roughness: 0.72,
-    });
-    const table = new THREE.Mesh(new THREE.BoxGeometry(220, 4, 160), tableMat);
-    table.position.set(0, H.lowerFloorY - 5.6, 0);
-    table.receiveShadow = true;
-    root.add(table);
-
-    // 远景巨型壁炉与摇曳暖火光（穿玻璃后变成球外温暖散景光晕）
-    const fireplace = new THREE.Mesh(
-      new THREE.BoxGeometry(46, 44, 18),
-      new THREE.MeshStandardMaterial({ color: 0x2d2420, roughness: 0.95 }),
-    );
-    fireplace.position.set(-48, H.lowerFloorY + 18, -58);
-    root.add(fireplace);
-
-    const hearthFireMat = new THREE.MeshBasicMaterial({ color: 0xff8b2b });
-    const hearthFire = new THREE.Mesh(new THREE.SphereGeometry(9.5, 16, 12), hearthFireMat);
-    hearthFire.position.set(-48, H.lowerFloorY + 8, -48);
-    root.add(hearthFire);
-
-    const hearthLight = new THREE.PointLight(0xff8c33, 2.6, 190, 1.5);
-    hearthLight.position.set(-42, H.lowerFloorY + 14, -40);
-    root.add(hearthLight);
-
-    // 右侧远景书脊与台灯光斑（微缩尺度参照物）
-    const bookColors = [0x3d2420, 0x223630, 0x3e3222, 0x282d3d];
-    bookColors.forEach((col, i) => {
-      const book = new THREE.Mesh(
-        new THREE.BoxGeometry(5.5, 28 + (i % 2) * 5, 18),
-        new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 }),
-      );
-      book.position.set(44 + i * 6.2, H.lowerFloorY + 11, -38);
-      book.rotation.y = -0.25;
-      root.add(book);
-    });
-
-    const lampGlow = new THREE.Mesh(
-      new THREE.SphereGeometry(6.5, 14, 12),
-      new THREE.MeshBasicMaterial({ color: 0xffd088, transparent: true, opacity: 0.45 }),
-    );
-    lampGlow.position.set(56, 14, -48);
-    root.add(lampGlow);
-
-    scene.add(root);
-    return {
-      group: root,
-      external: false,
-      refs: { hearthFire, hearthLight, lampGlow },
-    };
+    const group = this.getExternalAssets().buildCabinInterior(scene);
+    scene.add(group);
+    return {group,refs:group.userData,external:true};
   }
 
   /** 接口 4：随雪层厚度（0~1）同步更新覆雪层、细颈雪流、下球雪堆与铭牌 */
@@ -1200,6 +1018,7 @@ class AssetLoaderBridge {
     }
 
     const level = Math.max(0, Math.min(1, snowState.snowLevel ?? 1));
+    if (refs.village?.setSnow) refs.village.setSnow(level);
     if (refs.village && refs.village.snowOverlayMat) {
       // 雪层随消耗从不透明雪霜逐渐变薄至 0，完整露出清晰冰面与 House 圆环
       refs.village.snowOverlayMat.opacity = 0.04 + level * 0.44;
@@ -1207,9 +1026,9 @@ class AssetLoaderBridge {
     if (refs.hourglass) {
       const hg = refs.hourglass;
       if (hg.neckStream) {
-        const streamActive = level > 0.005;
+        const streamActive = level > 0.005 || snowState.handShadowOpacity > 0;
         hg.neckStream.visible = streamActive;
-        const radiusScale = 0.35 + level * 0.85;
+        const radiusScale = snowState.handShadowOpacity > 0 ? 1.12 : 0.35 + level * 0.85;
         hg.neckStream.scale.set(radiusScale, 1, radiusScale);
         if (hg.neckStreamMat) {
           hg.neckStreamMat.opacity = snowState.chimeSurge ? 0.96 : 0.42 + level * 0.45;
@@ -1233,68 +1052,8 @@ class AssetLoaderBridge {
   /** 构建高识别度花岗岩冰壶 3D 网格（抛光石体 + 团队釉环 + 鹅颈手柄 + 入洞读秒光环） */
   createStoneMesh(team) {
     const S = this.config.SHEET;
-    const teamCfg = this.config.TEAMS[team];
-    const group = new THREE.Group();
-
-    const graniteMat = new THREE.MeshStandardMaterial({
-      map: this.textures.granite,
-      color: 0x7c858e,
-      roughness: 0.34,
-      metalness: 0.14,
-    });
-    const bandMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(teamCfg.colorHex),
-      emissive: new THREE.Color(teamCfg.colorHex),
-      emissiveIntensity: 0.18,
-      roughness: 0.28,
-      metalness: 0.22,
-    });
-    const trimMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(teamCfg.trimHex),
-      roughness: 0.3,
-      metalness: 0.65,
-    });
-
-    // 底部与腰部花岗岩主体
-    const lowerBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(S.stoneRadius * 0.96, S.stoneRadius * 0.84, S.stoneHeight * 0.48, 24),
-      graniteMat,
-    );
-    lowerBody.position.y = S.stoneHeight * 0.24;
-    lowerBody.castShadow = true;
-    lowerBody.receiveShadow = true;
-    group.add(lowerBody);
-
-    // 醒目阵营釉色腰环（俯视与外部封面下蓝/红双方一眼区分）
-    const colorBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(S.stoneRadius * 0.94, S.stoneRadius * 0.98, S.stoneHeight * 0.42, 24),
-      bandMat,
-    );
-    colorBand.position.y = S.stoneHeight * 0.64;
-    colorBand.castShadow = true;
-    group.add(colorBand);
-
-    // 顶盖黄铜饰环与鹅颈把手
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(S.stoneRadius * 0.56, S.stoneRadius * 0.72, 0.05, 20), trimMat);
-    cap.position.y = S.stoneHeight * 0.88;
-    group.add(cap);
-
-    const handleStem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.12, 8), bandMat);
-    handleStem.position.set(0, S.stoneHeight + 0.04, 0.08);
-    group.add(handleStem);
-
-    const handleGrip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.055, 0.28), bandMat);
-    handleGrip.position.set(0, S.stoneHeight + 0.09, -0.02);
-    group.add(handleGrip);
-
-    // 接触阴影底环（无需昂贵动态阴影即可获得真实落地重量感）
-    const contactShadow = new THREE.Mesh(
-      new THREE.RingGeometry(S.stoneRadius * 0.72, S.stoneRadius * 1.15, 24),
-      new THREE.MeshBasicMaterial({ color: 0x09131d, transparent: true, opacity: 0.34, depthWrite: false }),
-    );
-    contactShadow.rotation.x = -Math.PI * 0.5;
-    contactShadow.position.y = 0.008;
-    group.add(contactShadow);
+    this.makeStone ||= window.SnowHourglassAssets.workshops.stone(this.textures.granite);
+    const group = this.makeStone(team);
 
     // 入洞蓄力提示光环（仅当满足 sinkRadius + sinkMaxSpeed 计时时点亮）
     const sinkRing = new THREE.Mesh(
@@ -1305,7 +1064,7 @@ class AssetLoaderBridge {
     sinkRing.position.y = 0.025;
     group.add(sinkRing);
 
-    group.userData = { sinkRing };
+    group.userData.sinkRing = sinkRing;
     return group;
   }
 
@@ -1325,7 +1084,7 @@ class AssetLoaderBridge {
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const mat = new THREE.PointsMaterial({
       color: 0xeef6ff,
-      size: 0.22,
+      size: 0.074,
       transparent: true,
       opacity: 0.72,
       depthWrite: false,

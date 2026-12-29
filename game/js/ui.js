@@ -124,7 +124,7 @@ class HourglassHudController {
       this.el.btnBracket.addEventListener('click', () => this.toggleModal('bracket'));
     }
     if (this.el.btnSettings) {
-      this.el.btnSettings.addEventListener('click', () => this.toggleModal('settings'));
+      this.el.btnSettings.addEventListener('click', this.callbacks.onOpenSettings);
     }
     if (this.el.btnMute) {
       this.el.btnMute.addEventListener('click', () => {
@@ -179,6 +179,9 @@ class HourglassHudController {
     }
 
     // 设置弹窗提交与关闭
+    document.getElementById('hud-root').addEventListener('pointerup',ev=>{
+      if(ev.target.matches('input[type=range]'))ev.target.blur();
+    });
     const btnCloseSettings = document.getElementById('btn-close-settings');
     if (btnCloseSettings) btnCloseSettings.addEventListener('click', () => this.closeModals());
     const btnCloseBracket = document.getElementById('btn-close-bracket');
@@ -233,10 +236,18 @@ class HourglassHudController {
 
   /** 同步顶栏与底栏实时游戏状态 */
   renderHudState(state) {
+    // Keep DOM work proportional to displayed changes.
+    const key=[state.levelIndex,state.currentEnd,state.totalEnds,state.hammer,state.ruleMode,
+      state.liveScoreBlue,state.liveScoreRed,state.stonesLeftBlue,state.stonesLeftRed,
+      Math.round(state.snowLevel*100),state.chimeSurge,state.lastPairActive,state.inTiebreaker,
+      state.tiebreakerRound,state.currentTurn,state.phase,state.aiSkipName,state.lastAiTactic,
+      state.hideControls,state.sweeping,Math.round(state.sweepEnergyRatio*100),state.muted].join('|');
+    if(this.lastHudKey===key)return;
+    this.lastHudKey=key;
     const lv = this.config.LEVELS[state.levelIndex] || this.config.LEVELS[0];
-    if (this.el.levelName) this.el.levelName.textContent = `${lv.index + 1}/8 ${lv.nameZh} · ${lv.name}`;
+    if (this.el.levelName) this.el.levelName.textContent = `${lv.index + 1}/8　${lv.nameZh}`;
     if (this.el.levelTag) this.el.levelTag.textContent = lv.mechanicTag;
-    if (this.el.endBadge) this.el.endBadge.textContent = `END ${state.currentEnd}/${state.totalEnds}`;
+    if (this.el.endBadge) this.el.endBadge.textContent = `END ${String(state.currentEnd).padStart(2,"0")} / ${String(state.totalEnds).padStart(2,"0")}`;
 
     if (this.el.hammerBadge) {
       const isBlue = state.hammer === 'player';
@@ -268,9 +279,9 @@ class HourglassHudController {
       } else if (state.chimeSurge) {
         this.el.snowStatus.textContent = 'CHIME SURGE · 雪流加速';
       } else if (pct <= 35) {
-        this.el.snowStatus.textContent = 'SNOW THINNING — ICE GETTING FASTER';
+        this.el.snowStatus.textContent = 'ICE GETTING FASTER · 冰速上升';
       } else {
-        this.el.snowStatus.textContent = 'SNOW CLOCK · 滑行消耗';
+        this.el.snowStatus.textContent = 'ICE GETTING FASTER · 雪薄冰快';
       }
     }
     if (this.el.lastPairFlag) {
@@ -283,9 +294,9 @@ class HourglassHudController {
       if (state.inTiebreaker) {
         text = `加赛第 ${state.tiebreakerRound} 轮 · ${state.currentTurn === 'player' ? '蓝队一壶决胜' : '红队一壶决胜'}`;
       } else if (state.phase === 'player-aim') {
-        text = '蓝队投壶 · A/D 瞄准 · W/S 力度 · Q/E 旋转 · Space 发射';
+        text = 'A/D 瞄准　W/S 力度　Q/E 旋转　SPACE 投壶';
       } else if (state.phase === 'sliding-player') {
-        text = '滑行中 · 长按 SPACE 或鼠标左键刷冰拉直并送远！';
+        text = 'SPACE  SWEEP　·　按住空格或鼠标左键刷冰';
       } else if (state.phase === 'ai-think' || state.phase === 'sliding-ai') {
         text = `红队 (${state.aiSkipName}) ${state.lastAiTactic ? `· ${state.lastAiTactic.toUpperCase()}` : '思考路线中...'}`;
       } else if (state.phase === 'flip') {
@@ -319,7 +330,7 @@ class HourglassHudController {
     }
 
     if (this.el.btnMute) {
-      this.el.btnMute.textContent = state.muted ? '🔇' : '🔊';
+      this.el.btnMute.textContent = state.muted ? '已静音 M' : '音效 M';
     }
   }
 
@@ -363,7 +374,7 @@ class HourglassHudController {
     const line = `${stats.fps} FPS · ${stats.calls} draws · ${(stats.triangles / 1000).toFixed(1)}k tris`;
     if (this.el.perfMini) this.el.perfMini.textContent = line;
     if (this.el.settingsPerfDetail) {
-      this.el.settingsPerfDetail.textContent = `${line} · Assets: ${stats.usingCodex ? 'Codex' : 'Placeholder Bridge'}`;
+      this.el.settingsPerfDetail.textContent = `${line} · ${stats.usingCodex ? '松林木屋' : '通用场景'}`;
     }
   }
 
@@ -405,7 +416,7 @@ class HourglassHudController {
     this.el.settleContent.innerHTML = `
       <div class="settle-head">
         <div class="settle-kicker">END ${summary.endNumber} SETTLEMENT · ${summary.ruleMode.toUpperCase()}</div>
-        <h2>${matchComplete ? (matchWinner === 'player' ? '🏆 VICTORY · 蓝队整场胜出' : 'MATCH COMPLETE · 红队胜出') : `${summary.winner === 'player' ? 'BLUE WINS END' : 'RED WINS END'} · ${winLabel}`}</h2>
+        <h2>${matchComplete ? (matchWinner === 'player' ? 'VICTORY · 蓝队整场胜出' : 'MATCH COMPLETE · 红队胜出') : `${summary.winner === 'player' ? 'BLUE WINS END' : 'RED WINS END'} · ${winLabel}`}</h2>
         <div class="settle-sub">${reasonMap[summary.reason] || summary.reason} · Throws ${summary.throwsTaken.player} : ${summary.throwsTaken.ai}${summary.lastPairUsed ? ' · LAST PAIR EQUALIZED' : ''}</div>
       </div>
       <table class="settle-table">
@@ -426,6 +437,11 @@ class HourglassHudController {
       </div>
     `;
 
+    if (summary.unlockedVenue) {
+      const trophy = document.createElement('p');
+      trophy.textContent='解锁新场地 · '+summary.unlockedVenue;
+      this.el.settleContent.querySelector('.settle-head').append(trophy);
+    }
     this.el.modalSettle.classList.remove('hidden');
     const nextBtn = document.getElementById('btn-settle-next');
     if (nextBtn) {
@@ -520,10 +536,13 @@ class HourglassHudController {
         this.el.selectLevel.value = String(extraData.levelIndex);
         this.el.selectSkip.value = String(extraData.skipIndex);
       }
+      if (which==='settings') window.WinterCollection.refresh();
       if (which === 'bracket' && this.callbacks.onRequestTournamentSnapshot) {
         this.renderTournamentModal(this.callbacks.onRequestTournamentSnapshot());
       }
       target.classList.remove('hidden');
+      target.tabIndex=-1;
+      target.focus({preventScroll:true});
     }
   }
 

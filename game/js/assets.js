@@ -13,6 +13,7 @@
 
   function setSnowThickness(group, t) {
     const level = T.MathUtils.clamp(Number.isFinite(t) ? t : 1, 0, 1);
+    if(group.userData.setSnow) return group.userData.setSnow(level);
     group.traverse(child => {
       const change = snowLayers.get(child);
       if (change) change(level);

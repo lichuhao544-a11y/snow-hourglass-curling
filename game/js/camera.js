@@ -84,7 +84,7 @@ class HourglassCameraController {
     const order = ['aim', 'topdown', 'overview'];
     const idx = order.indexOf(this.playViewPreference);
     this.playViewPreference = order[(idx + 1) % order.length];
-    if (this.mode === 'aim' || this.mode === 'topdown' || this.mode === 'overview') {
+    if (this.mode === 'aim' || this.mode === 'topdown' || this.mode === 'overview' || this.mode === 'follow') {
       this.mode = this.playViewPreference;
     }
     return this.playViewPreference;
@@ -117,12 +117,17 @@ class HourglassCameraController {
     } else if (mode === 'overview') {
       // 外部高角度展示机位（封面核心机位）：
       // 完整纳入双球玻璃沙漏、木框立柱、上球俯视冰道五要素、细颈雪流、下球积雪与已入洞壶、底座黄铜铭牌
-      pos.set(0.0, 22.0, 49.5);
-      look.set(0.0, -5.8, 0.0);
+      pos.set(0.0, 20.4, 68.4);
+      look.set(0.0, -5.7, 0.0);
+    } else if(mode==='drop'){
+      const H=this.config.HOURGLASS;
+      const p=smoothstep01(((context.dropProgress||0)-.42)/.58);
+      pos.set(0,H.neckY+.58,H.baseRadius*(1.32+.22*p));
+      look.set(0,H.neckY-1.22-5.2*p,0);
     } else if (mode === 'flip') {
       // 翻转沙漏中景展示机位：完整框住整只倾斜沙漏、雪流倒灌与巨人手影
-      pos.set(6.0, 3.5, 56.0);
-      look.set(0.0, -5.2, 0.0);
+      pos.set(5, 6.5, 88);
+      look.set(0.0, -2.6, 0.0);
     } else if (mode === 'settle') {
       // 结算俯视环区近景：清晰展示入洞口、内圈 2 分、外圈 1 分与双方壶距
       pos.set(3.2, 11.4, 8.8);
@@ -154,7 +159,7 @@ class HourglassCameraController {
 
   /** 计算 4 阶段入场动画当前相机位姿、玻璃白晕强度与当前幕次编号 */
   evaluateIntroPose(t) {
-    const p0 = new THREE.Vector3(-22, 10, 68);
+    const p0 = new THREE.Vector3(-17, 7, 79);
     const l0 = new THREE.Vector3(-8, -8, -10);
 
     const p1 = new THREE.Vector3(11.5, 16.0, 39.0);
@@ -173,17 +178,17 @@ class HourglassCameraController {
       // 第 1 幕：木屋壁炉全景，先当正常静物景观慢慢看
       stage = 1;
       const k = smoothstep01(t / 2.6);
-      lerpVec3(this.currentPos, p0, new THREE.Vector3(-4, 14, 52), k);
+      lerpVec3(this.currentPos, p0, new THREE.Vector3(-4, 14, 66), k);
       lerpVec3(this.currentLook, l0, l1, k);
       this.glassFogFlash = 0;
     } else if (t < 5.6) {
       // 第 2 幕：缓慢推进雪沙漏，壁炉暖光映在玻璃上，内部雪村冰场逐渐清晰
       stage = 2;
       const k = smoothstep01((t - 2.6) / 3.0);
-      lerpVec3(this.currentPos, new THREE.Vector3(-4, 14, 52), p1, k * 0.55);
+      lerpVec3(this.currentPos, new THREE.Vector3(-4, 14, 66), p1, Math.min(k / .55,1));
       if (k > 0.55) {
         const k2 = smoothstep01((k - 0.55) / 0.45);
-        lerpVec3(this.currentPos, p1, p2, k2 * 0.65);
+        lerpVec3(this.currentPos, p1, p2, k2);
       }
       lerpVec3(this.currentLook, l1, l2, k);
       this.glassFogFlash = 0;
@@ -204,7 +209,7 @@ class HourglassCameraController {
       const k = smoothstep01((t - 7.5) / 2.0);
       lerpVec3(this.currentPos, new THREE.Vector3(0.4, 8.2, 15.8), p3, k);
       this.currentLook.copy(l3);
-      this.glassFogFlash = Math.max(0, (1 - k) * 0.14);
+      this.glassFogFlash = 0;
     }
 
     return { stage, insideGlass, glassFogFlash: this.glassFogFlash };

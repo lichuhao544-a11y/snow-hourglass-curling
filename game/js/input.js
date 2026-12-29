@@ -110,6 +110,13 @@ class CurlingInputController {
   }
 
   onKeyDown(ev) {
+    if(this.callbacks.isPaused()){
+      this.keys.clear();this.pointerDragging=false;
+      if(ev.code==='Escape')this.callbacks.closePanel();
+      return;
+    }
+    if(ev.repeat && ['Enter','Space','Escape','KeyT','KeyP'].includes(ev.code))return;
+    if(ev.code==='Enter' || ev.code==='Space')ev.preventDefault();
     if (ev.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(ev.target.tagName)) return;
     if (this.callbacks.onUserGesture) this.callbacks.onUserGesture();
 

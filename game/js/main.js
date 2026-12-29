@@ -29,7 +29,7 @@ class SnowHourglassGame {
     this.canvas = document.getElementById('game-canvas');
     this.phase = 'intro'; // 'intro' | 'player-aim' | 'sliding-player' | 'ai-think' | 'sliding-ai' | 'settle' | 'flip'
     this.levelIndex =
-      Number.isInteger(this.query.level) && this.query.level >= 0 && this.query.level < this.config.LEVELS.length
+      (this.query.shot || window.WinterCollection.canStart(this.query.level)) && Number.isInteger(this.query.level) && this.query.level >= 0 && this.query.level < this.config.LEVELS.length
         ? this.query.level
         : this.config.GAME_META.defaultLevelIndex;
     this.skipIndex = this.config.GAME_META.defaultSkipIndex;
@@ -78,6 +78,8 @@ class SnowHourglassGame {
     // 输入与克制 HUD
     this.input = new SC.CurlingInputController(this.canvas, this.config, {
       getPhase: () => this.phase,
+      isPaused: () => this.hud?.isAnyModalOpen(),
+      closePanel: () => { if(this.phase!=='settle') this.hud.closeModals(); },
       onUserGesture: () => this.audio.unlock(),
       onSkipIntro: () => this.skipIntro(),
       onAimChanged: (aim) => this.handleAimChanged(aim),
@@ -104,7 +106,12 @@ class SnowHourglassGame {
       onLaunchButton: () => this.launchPlayerStone({ ...this.input.aim }),
       onUiSweep: (held) => this.input.setUiSweepHeld(held),
       onApplySettings: (opts) => this.applySettingsAndRestart(opts),
-      onReplayIntro: () => this.startIntroSequence(),
+      onReplayIntro: () => {
+        if(this.phase==='flip'||this.phase==='settle')return;
+        this.resumePhase=this.phase;
+        this.startIntroSequence();
+      },
+      onOpenSettings: () => this.input.callbacks.onToggleSettings(),
       onAdvanceAfterSettle: (matchComplete) => this.handleAdvanceAfterSettle(matchComplete),
       onRequestTournamentSnapshot: () => this.bracket.getSnapshot(),
       onStartTournamentMatch: (matchInfo) => this.startTournamentMatch(matchInfo),
@@ -133,9 +140,11 @@ class SnowHourglassGame {
       canvas: this.canvas,
       antialias: true,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.config.PERF_BUDGET.maxPixelRatio));
+    this.displayRatio=Math.min(window.devicePixelRatio || 1,this.config.PERF_BUDGET.maxPixelRatio);
+    this.renderer.setPixelRatio(this.displayRatio);
+    this.slowFrames=0;
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -256,7 +265,7 @@ class SnowHourglassGame {
     const trailMat = new THREE.MeshBasicMaterial({
       map: trailTex,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.51,
       depthWrite: false,
     });
     this.brushTrailInst = new THREE.InstancedMesh(trailGeo, trailMat, maxTrailSegs);
@@ -264,25 +273,10 @@ class SnowHourglassGame {
     this.brushTrailInst.renderOrder = 4;
     this.hourglassWorldRoot.add(this.brushTrailInst);
 
-    // 刷冰队员占位小人（滑行刷冰时贴近壶前左右快速挥扫冰刷）
-    this.sweeperGroup = new THREE.Group();
-    const coatMat = new THREE.MeshStandardMaterial({ color: 0x2c6694, roughness: 0.7 });
-    const broomMat = new THREE.MeshStandardMaterial({ color: 0xdfb164, roughness: 0.5 });
-    for (let s = -1; s <= 1; s += 2) {
-      const fig = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.75, 8), coatMat);
-      body.position.y = 0.42;
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), new THREE.MeshStandardMaterial({ color: 0xebd1b7 }));
-      head.position.y = 0.92;
-      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.85, 6), broomMat);
-      stick.position.set(-s * 0.26, 0.38, 0.14);
-      stick.rotation.z = s * 0.55;
-      fig.add(body, head, stick);
-      fig.position.set(s * 0.68, 0, -0.45);
-      this.sweeperGroup.add(fig);
-    }
-    this.sweeperGroup.visible = false;
-    this.hourglassWorldRoot.add(this.sweeperGroup);
+    // 两名刷冰队员复用已有的跟随和挥扫动作。
+    this.crew = window.SnowHourglassAssets.workshops.crew();
+
+    this.hourglassWorldRoot.add(this.crew);
 
     // 碰撞/擦洞雪花飞溅粒子池（InstancedMesh）
     const burstGeo = new THREE.DodecahedronGeometry(0.08, 0);
@@ -298,26 +292,48 @@ class SnowHourglassGame {
     const lv = this.config.LEVELS[this.levelIndex];
 
     if (this.villageAssembly && this.villageAssembly.group) {
-      this.hourglassWorldRoot.remove(this.villageAssembly.group);
+      const old=this.villageAssembly;
+      this.hourglassWorldRoot.remove(old.group);
+      if(!old.external){
+        const shared=new Set(Object.values(this.assets.textures));
+        const retired=new Set();
+        old.group.traverse(node=>{
+          if(node.isInstancedMesh)node.dispose();
+          if(node.geometry)retired.add(node.geometry);
+          for(const material of [].concat(node.material||[])){
+            if(material.map&&!shared.has(material.map))retired.add(material.map);
+            retired.add(material);
+          }
+        });
+        for(const resource of retired)resource.dispose();
+      }
     }
+    if(lv.index!==0) this.renderer.setPixelRatio(this.displayRatio);
+    this.renderer.shadowMap.autoUpdate=lv.index!==0;
+    this.renderer.shadowMap.needsUpdate=true;
     this.villageAssembly = this.assets.buildVillage(this.hourglassWorldRoot, lv, { snowLevel: this.physics.world.snowLevel });
 
     // 应用关卡专属冷暖配色与灯光参数（保持微距黄昏冷调与暖琥珀窗光的高对比度）
     this.scene.background = new THREE.Color(lv.palette.skyTop);
     this.scene.fog.color.setHex(lv.palette.fogColor);
     this.ambientLight.color.setHex(lv.palette.ambientColor);
-    this.ambientLight.intensity = lv.palette.ambientIntensity * 0.72;
+    this.ambientLight.intensity = lv.palette.ambientIntensity * (lv.index===0 ? .66 : .72);
     this.moonLight.color.setHex(lv.palette.moonColor);
-    this.moonLight.intensity = lv.palette.moonIntensity * 0.86;
+    this.moonLight.intensity = lv.palette.moonIntensity * (lv.index===0 ? .68 : .86);
     this.warmRimLight.color.setHex(lv.palette.warmLightColor);
+    if(lv.index===0) this.warmRimLight.color.convertSRGBToLinear();
+    this.warmRimLight.intensity=lv.index===0 ? .43 : .62;
   }
 
   /** 开始一场完整比赛 */
   startFreshMatch(options = {}) {
+    this.resumePhase=null;
+    this.hourglassPivot.position.y=this.config.HOURGLASS.neckY;
+    this.hourglassPivot.rotation.set(0,0,0);
     const lvIdx = options.levelIndex ?? this.levelIndex;
     this.rules.resetMatch({
       levelIndex: lvIdx,
-      totalEnds: options.totalEnds || this.config.GAME_META.defaultEndsPerMatch,
+      totalEnds: options.totalEnds || this.config.LEVELS.length,
       initialHammer: 'player',
     });
     this.loadLevelVisuals(lvIdx);
@@ -344,16 +360,29 @@ class SnowHourglassGame {
     if (this.phase !== 'intro') return;
     this.cameraCtrl.skipIntro();
     this.hud.updateIntroVisuals(false, 4, 0);
-    this.beginCurrentTurn();
+    this.finishIntro();
+  }
+
+  finishIntro() {
+    if(!this.resumePhase){this.beginCurrentTurn();return;}
+    this.phase=this.resumePhase;
+    this.resumePhase=null;
+    this.cameraCtrl.setMode(this.phase.startsWith('sliding')?'follow':this.cameraCtrl.playViewPreference);
   }
 
   /** 重置冰台物理与 3D 冰壶网格（用于新 end 或加赛清空重置） */
   resetBoardForEnd(snowLevel = 1.0) {
+    this.dropHold=0;
     this.physics.resetWorld(this.levelIndex, snowLevel);
-    this.stoneMeshes.forEach((mesh) => this.stonesGroup.remove(mesh));
+    this.stoneMeshes.forEach(mesh=>{
+      this.stonesGroup.remove(mesh);
+      mesh.userData.sinkRing.geometry.dispose();
+      mesh.userData.sinkRing.material.dispose();
+    });
+    this.burstParticles.length=0;this.burstInst.count=0;
     this.stoneMeshes.clear();
     this.brushTrailInst.count = 0;
-    this.sweeperGroup.visible = false;
+
     this.trajTargetRing.visible = false;
     this.trajLine.geometry.setDrawRange(0, 0);
     this.syncVisualsAndPlaque();
@@ -429,7 +458,7 @@ class SnowHourglassGame {
 
   /** 蓝队玩家正式投壶 */
   launchPlayerStone(aim) {
-    if (this.phase !== 'player-aim') return;
+    if (this.phase !== 'player-aim'||this.hud.isAnyModalOpen()) return;
     this.audio.unlock();
     const id = `pl-e${this.rules.end.number}-t${this.rules.end.throwsTaken.player + 1}-${Date.now() % 10000}`;
     this.rules.registerThrowLaunched('player');
@@ -445,7 +474,7 @@ class SnowHourglassGame {
     this.phase = 'sliding-player';
     this.trajTargetRing.visible = false;
     this.trajLine.geometry.setDrawRange(0, 0);
-    this.cameraCtrl.setMode('follow');
+    this.cameraCtrl.setMode(this.cameraCtrl.playViewPreference==='aim'?'follow':this.cameraCtrl.playViewPreference);
   }
 
   /** 红队 AI 执行同源物理搜索并投壶 */
@@ -472,7 +501,7 @@ class SnowHourglassGame {
     });
     this.ensureStoneMesh(stone);
     this.phase = 'sliding-ai';
-    this.cameraCtrl.setMode('follow');
+    this.cameraCtrl.setMode(this.cameraCtrl.playViewPreference==='aim'?'follow':this.cameraCtrl.playViewPreference);
     this.hud.showToast(`红队 AI 出招：${decision.tactic.toUpperCase()}`, 'info', 1.8);
   }
 
@@ -512,6 +541,7 @@ class SnowHourglassGame {
       const ev = events[i];
       if (ev.type === 'stoneHit') {
         this.audio.playStoneHit(ev.intensity);
+        this.cameraCtrl.triggerGlassShake(Math.min(.4,ev.intensity*.22));
         this.spawnSnowBurst(ev.x, ev.z, 10, 2.2);
       } else if (ev.type === 'wallHit') {
         this.audio.playWallGlassHit(ev.intensity);
@@ -538,7 +568,7 @@ class SnowHourglassGame {
   /** 一壶彻底静止后推进规则状态机 */
   handleTurnCompletelySettled() {
     this.physics.setSweepActive(false);
-    this.sweeperGroup.visible = false;
+
 
     const outcome = this.rules.onTurnSettled(this.physics.world);
     if (outcome.action === 'next-turn') {
@@ -569,6 +599,7 @@ class SnowHourglassGame {
       }
 
       this.syncVisualsAndPlaque();
+      if (outcome.matchComplete && outcome.matchWinner==='player') outcome.summary.unlockedVenue = window.WinterCollection.award();
       this.hud.showSettlementModal(outcome.summary, outcome.matchComplete, outcome.matchWinner, nextLv.nameZh);
     }
   }
@@ -576,15 +607,26 @@ class SnowHourglassGame {
   /** 结算弹窗点击后：翻转沙漏进入下一关，或开启新比赛 */
   handleAdvanceAfterSettle(matchComplete) {
     if (matchComplete) {
-      this.startFreshMatch({ levelIndex: (this.levelIndex + 1) % this.config.LEVELS.length, playIntro: false });
+      const next = (this.levelIndex + 1) % this.config.LEVELS.length;
+      this.startFreshMatch({ levelIndex: window.WinterCollection.canStart(next) ? next : 0, playIntro: false });
       return;
     }
     this.phase = 'flip';
     this.flipProgress = 0;
     this.flipSwappedLevel = false;
-    this.cameraCtrl.setMode('flip');
+    this.cameraCtrl.setMode('flip',true);
     this.audio.playHourglassFlip();
-    this.hud.showToast('翻转雪沙漏 · 换新微缩雪境与满层积雪...', 'info', 2.4);
+    this.hud.tickToast(10);
+  }
+
+  // Lift clear of the tabletop before rotating the wide wood base.
+  poseFlip() {
+    const p=this.flipProgress, ease=p*p*(3-2*p);
+    const H=this.config.HOURGLASS;
+    const lift=H.baseRadius*.92*THREE.MathUtils.smoothstep(Math.min(p,1-p),0,.27);
+    this.hourglassPivot.position.y=H.neckY+lift;
+    this.hourglassPivot.rotation.set(Math.sin(ease*Math.PI)*.22,0,ease*Math.PI*2);
+    return lift;
   }
 
   /** 启动 12 队锦标赛对决 */
@@ -597,6 +639,7 @@ class SnowHourglassGame {
   }
 
   applySettingsAndRestart(opts) {
+    if (!window.WinterCollection.canStart(opts.levelIndex)) return;
     this.rules.setRuleMode(opts.ruleMode);
     this.skipIndex = opts.skipIndex;
     this.activeTournamentMatch = null;
@@ -626,25 +669,30 @@ class SnowHourglassGame {
   setupScreenshotMode(shotName) {
     this.screenshotFrozen = true;
     this.rng = new window.SnowCurling.SeededRng(this.query.seed);
-    this.rules.resetMatch({ levelIndex: this.levelIndex, totalEnds: 4, initialHammer: 'player' });
+    this.rules.resetMatch({ levelIndex: this.levelIndex, totalEnds: this.config.LEVELS.length, initialHammer: 'player' });
     this.loadLevelVisuals(this.levelIndex);
     this.resetBoardForEnd(1.0);
 
     // 帮助函数：用真实物理引擎跑完一投（可选全程刷冰以在冰面生成真实明亮刷冰轨迹）
+    let replayOutcome;
     const playRealShot = (team, angle, speed, spin, sweep = false, stopAtSeconds = null) => {
       const id = `shot-${team}-${this.physics.world.stones.length + 1}`;
       this.rules.registerThrowLaunched(team);
       const stone = this.physics.launchStone({ id, team, aimAngle: angle, speed, spin, consumeSnow: true });
       this.ensureStoneMesh(stone);
       const dt = this.config.PHYSICS.fixedDt;
-      const maxSteps = stopAtSeconds ? Math.floor(stopAtSeconds / dt) : 1400;
+      const maxSteps = Math.floor((stopAtSeconds || this.config.PHYSICS.maxSimSecondsPerShot) / dt);
       for (let i = 0; i < maxSteps; i++) {
         this.physics.setSweepActive(sweep && i > 20 && i < 360);
         const evs = this.physics.stepFixed(dt, this.physics.world, [], { recordTrail: true, drainSnow: true });
         if (evs.length > 0) this.rules.handlePhysicsEvents(evs);
         if (!stopAtSeconds && !this.physics.isAnyStoneMoving()) break;
       }
-      this.physics.setSweepActive(false);
+      if (!stopAtSeconds) {
+        this.physics.setSweepActive(false);
+        if (this.physics.isAnyStoneMoving()) throw new Error('Replay shot did not settle');
+        replayOutcome = this.rules.onTurnSettled(this.physics.world);
+      }
       return stone;
     };
 
@@ -677,50 +725,67 @@ class SnowHourglassGame {
     playRealShot('ai', 0.16, 5.65, -0.25, false);
 
     if (shotName === 'cover') {
-      // 第 8 投：蓝队带明亮刷冰轨迹滑向洞口中途定格；雪量设为 32% 清晰呈现 SNOW THINNING — ICE GETTING FASTER
-      playRealShot('player', -0.06, 5.25, 0.45, true, 1.45);
-      this.physics.world.snowLevel = 0.32;
+      // Same delivery, seen from the room at 1.45 s and from the ice at 1.55 s.
+      playRealShot('player', -0.07, 5.35, 0.55, true, 1.45);
+      // Keep the snow level consumed by these shots.
       this.phase = 'sliding-player';
       this.hideControlsForShot = true;
       this.cameraCtrl.snapToMode('overview');
       // 完整呈现双球玻璃沙漏、俯视冰道五要素、细颈雪流、下球积雪与已入洞壶、底部木框黄铜铭牌
-      this.camera.position.set(0.0, 22.8, 51.5);
-      this.camera.lookAt(0, -6.2, 0.0);
+      this.camera.position.set(0.0, 20.4, 68.4);
+      this.camera.lookAt(0, -5.7, 0.0);
       this.hud.updateIntroVisuals(false, 4, 0);
       this.syncVisualsAndPlaque();
       if (this.hud.el.turnBanner) {
-        this.hud.el.turnBanner.textContent = 'SNOW THINNING — ICE GETTING FASTER';
+        this.hud.el.turnBanner.textContent = '';
       }
       this.updateDynamicMeshes(0.016);
       return;
     }
 
+    // Continue with legal alternating turns until the actual rules declare a winner.
+    if (shotName === 'flip' || shotName === 'settle') {
+      playRealShot('player', -0.07, 5.35, 0.55, true);
+      for (let i=0; i<18 && !replayOutcome?.summary; i++) {
+        if (replayOutcome?.snowLevel != null) this.resetBoardForEnd(replayOutcome.snowLevel);
+        const team = this.rules.getCurrentTurnTeam();
+        const aim = this.ai.suggestPresetAim(team==='player' ? 'draw' : 'guard',team,this.physics.world);
+        playRealShot(team,aim.aimAngle,aim.speed,aim.spin,false);
+      }
+      if (!replayOutcome?.summary) throw new Error('End replay needs more turns');
+    }
     if (shotName === 'flip') {
       // 翻转沙漏瞬间：整只沙漏完整框在画面内倾斜 42°、巨人手影淡入、雪花向上倒灌
       this.phase = 'flip';
-      this.flipProgress = 0.45;
-      this.hourglassPivot.rotation.z = 0.72;
-      this.hourglassPivot.rotation.x = 0.10;
+      this.flipProgress = 0.21;
+      const lift=this.poseFlip();
       this.hideControlsForShot = true;
       this.cameraCtrl.snapToMode('flip');
-      this.camera.position.set(5.0, 3.2, 58.0);
-      this.camera.lookAt(0.0, -5.8, 0.0);
+      this.camera.position.set(5.0, 6.5+lift, 88);
+      this.camera.lookAt(0.0, -2.6+lift, 0.0);
       this.hud.updateIntroVisuals(false, 4, 0);
       this.syncVisualsAndPlaque();
       this.updateDynamicMeshes(0.016);
       return;
     }
 
-    if (shotName === 'play') {
+    if (shotName === 'play' || shotName === 'field') {
       // 球内低机位实拍：蓝队壶带着鲜明刷冰轨迹与双侧刷冰队员逼近洞口，清晰展现“在沙漏里面打冰壶”
       const active = playRealShot('player', -0.07, 5.35, 0.55, true, 1.55);
-      this.physics.world.snowLevel = 0.34;
+      // Use the simulated snow depth and live sweep state.
       this.phase = 'sliding-player';
-      this.physics.world.sweepActive = true;
+      // The active shot is already sweeping at this timestamp.
       this.hideControlsForShot = false;
       this.cameraCtrl.snapToMode('aim');
       this.camera.position.set(1.0, 6.8, 12.2);
       this.camera.lookAt(active.x * 0.25, -0.25, -1.6);
+      this.input.setAimParams({angle:-.07,speed:5.35,spin:.55});
+      this.hud.syncAimControls(this.input.aim);
+      if(shotName==='field'){
+        this.camera.position.set(.1,4.35,16.9);
+        this.camera.lookAt(0,-.14,-.6);
+        this.hideControlsForShot=true;
+      }
       this.hud.updateIntroVisuals(false, 4, 0);
       this.syncVisualsAndPlaque();
       this.updateDynamicMeshes(0.016);
@@ -728,12 +793,7 @@ class SnowHourglassGame {
     }
 
     if (shotName === 'settle') {
-      // 模拟雪层流干补齐至 4:4 后进入真实结算战报弹窗
-      playRealShot('player', 0.09, 4.9, -0.35, true);
-      this.physics.world.snowLevel = 0;
-      this.rules.end.snowDepleted = true;
-      this.rules.end.lastPairActive = true;
-      const settled = this.rules.onTurnSettled(this.physics.world);
+      const settled = replayOutcome;
       this.phase = 'settle';
       this.hideControlsForShot = true;
       this.cameraCtrl.snapToMode('settle');
@@ -762,18 +822,11 @@ class SnowHourglassGame {
     for (let i = 0; i < world.stones.length; i++) {
       const s = world.stones[i];
       const mesh = this.ensureStoneMesh(s);
-      mesh.position.set(s.x, s.y || 0, s.z);
-      mesh.rotation.y = s.angle || 0;
-
-      // 坠入沙漏细颈时微微倾倒增加动感
-      if (s.state === 'sinking') {
-        mesh.rotation.z = Math.sin(s.sinkAnimProgress * Math.PI * 2) * 0.35;
-      } else {
-        mesh.rotation.z = 0;
-      }
+      window.SnowHourglassAssets.workshops.placeStone(mesh,s,this.hourglassAssembly.refs.lowerSnowMound);
 
       if (mesh.userData && mesh.userData.sinkRing) {
         const holdRatio = Math.min(1, (s.sinkHoldTimer || 0) / this.config.PHYSICS.sinkHoldTime);
+        mesh.userData.sinkRing.visible = s.state === 'active' && holdRatio > 0.05;
         mesh.userData.sinkRing.material.opacity = s.state === 'active' && holdRatio > 0.05 ? 0.35 + holdRatio * 0.65 : 0;
         const sc = 1.0 + holdRatio * 0.25;
         mesh.userData.sinkRing.scale.set(sc, sc, 1);
@@ -803,15 +856,16 @@ class SnowHourglassGame {
 
     // 3. 刷冰队员跟随活跃冰壶左右刷扫
     const isSweepingVis = world.sweepActive && activeStone && activeStone.state === 'active';
-    this.sweeperGroup.visible = Boolean(isSweepingVis);
-    if (isSweepingVis) {
-      const sp = Math.hypot(activeStone.vx, activeStone.vz);
-      const dirAngle = sp > 0.05 ? Math.atan2(activeStone.vx, activeStone.vz) : Math.PI;
-      this.sweeperGroup.position.set(activeStone.x, 0, activeStone.z);
-      this.sweeperGroup.rotation.y = dirAngle;
-      const wiggle = Math.sin(performance.now() * 0.028) * 0.14;
-      this.sweeperGroup.children[0].position.z = 0.55 + wiggle;
-      this.sweeperGroup.children[1].position.z = 0.55 - wiggle;
+    this.crew.userData.update(this.phase,activeStone,isSweepingVis,this.screenshotFrozen?1.55:performance.now()/1000,dt);
+    if (activeStone?.state==='active' && maxSpeed>1.2 && !this.hud.isAnyModalOpen()){
+      this.chips=(this.chips||0)+dt*38;
+      if(this.chips>=1){
+        this.chips%=1;
+        const a=Math.random()*Math.PI*2;
+        this.burstParticles.push({x:activeStone.x+.28*Math.cos(a),y:.04,z:activeStone.z+.28*Math.sin(a),
+          vx:Math.cos(a)*.84,vy:Math.random()*.72,vz:Math.sin(a)*.84,life:.19});
+        if(this.burstParticles.length>96)this.burstParticles.shift();
+      }
     }
 
     // 4. 飘雪粒子（翻转时向上倒灌）
@@ -855,6 +909,8 @@ class SnowHourglassGame {
 
     // 6. 村落活物动画（观众轻晃、火炉摇曳、摩天轮/灯塔/火车运转）
     const nowSec = performance.now() * 0.001;
+    this.cabinAssembly?.refs.animate?.(nowSec);
+    this.hourglassAssembly?.refs.animate?.(nowSec,this.phase==='flip');
     if (this.cabinAssembly && this.cabinAssembly.refs && this.cabinAssembly.refs.hearthLight) {
       this.cabinAssembly.refs.hearthLight.intensity = 2.45 + Math.sin(nowSec * 9.5) * 0.28 + Math.cos(nowSec * 15.2) * 0.16;
     }
@@ -884,8 +940,10 @@ class SnowHourglassGame {
   syncVisualsAndPlaque() {
     const world = this.physics.world;
     const liveScores = window.SnowCurling.evaluateBoardScores(world, this.rules.end.lockedSinkPoints, this.config);
-    const totalBlue = this.rules.match.matchScore.player + liveScores.player.total;
-    const totalRed = this.rules.match.matchScore.ai + liveScores.ai.total;
+    // A settled end is already included in the match ledger.
+    const settled = this.rules.end.status === 'settled';
+    const totalBlue = this.rules.match.matchScore.player + (settled ? 0 : liveScores.player.total);
+    const totalRed = this.rules.match.matchScore.ai + (settled ? 0 : liveScores.ai.total);
 
     const plaqueData = {
       currentEnd: this.rules.match.currentEnd,
@@ -944,7 +1002,8 @@ class SnowHourglassGame {
   /** 主帧循环 */
   animate(now) {
     requestAnimationFrame(this.animate);
-    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTimestamp) * 0.001));
+    const elapsed=Math.max(.001,(now-this.lastTimestamp)*.001);
+    const dt=Math.min(.05,elapsed);
     this.lastTimestamp = now;
 
     if (!this.screenshotFrozen) {
@@ -968,7 +1027,15 @@ class SnowHourglassGame {
             this.physics.setSweepActive(active ? this.activeAiSweepDecider(active) : false);
           }
 
-          const events = this.physics.stepFrame(dt, {
+          // Only cut away after the last moving stone clears the playing surface.
+          const rocks=this.physics.world.stones;
+          const dropping=rocks.some(s=>s.state==='sinking' && s.sinkAnimProgress>.22)
+            && !rocks.some(s=>s.state==='active'&&Math.hypot(s.vx,s.vz)>this.config.PHYSICS.stopSpeed);
+          if(dropping && this.cameraCtrl.mode==='follow'){
+            this.cameraCtrl.setMode('drop',true);
+            this.dropHold=.32;
+          }
+          const events = this.physics.stepFrame(this.cameraCtrl.mode==='drop'?dt*.62:dt, {
             recordTrail: true,
             drainSnow: this.rules.end.status !== 'tiebreaker',
           });
@@ -982,13 +1049,15 @@ class SnowHourglassGame {
           this.lastChimeFlag = this.physics.world.chimeSurgeActive;
 
           if (!this.physics.isAnyStoneMoving()) {
-            this.handleTurnCompletelySettled();
+            this.dropHold-=dt;
+            if(this.dropHold<=0){
+              if(this.cameraCtrl.mode==='drop')this.cameraCtrl.snapToMode(this.cameraCtrl.playViewPreference);
+              this.handleTurnCompletelySettled();
+            }
           }
         } else if (this.phase === 'flip') {
           this.flipProgress = Math.min(1, this.flipProgress + dt / this.flipDuration);
-          const ease = this.flipProgress * this.flipProgress * (3 - 2 * this.flipProgress);
-          this.hourglassPivot.rotation.z = ease * Math.PI * 2;
-          this.hourglassPivot.rotation.x = Math.sin(ease * Math.PI) * 0.22;
+          this.poseFlip();
 
           // 翻转过半瞬间切换新微缩景观并重新注满雪层
           if (this.flipProgress >= 0.5 && !this.flipSwappedLevel) {
@@ -1005,12 +1074,14 @@ class SnowHourglassGame {
         }
       }
 
-      const dyn = this.updateDynamicMeshes(dt);
+      const dyn = this.updateDynamicMeshes(modalPaused?0:dt);
       const camInfo = this.cameraCtrl.update(dt, {
         aimAngle: this.input.aim.angle,
         activeStone: dyn.activeStone,
+        dropProgress: this.dropHold>0 ? this.physics.world.stones.find(s=>s.state==='sinking')?.sinkAnimProgress??1 : 0,
       });
 
+      if(this.phase==='flip')this.camera.position.y+=this.hourglassPivot.position.y-this.config.HOURGLASS.neckY;
       if (this.phase === 'intro') {
         this.hud.updateIntroVisuals(true, camInfo.introStage, camInfo.glassFogFlash);
         if (camInfo.justPassedGlass) {
@@ -1018,7 +1089,7 @@ class SnowHourglassGame {
         }
         if (camInfo.introFinishedNow) {
           this.hud.updateIntroVisuals(false, 4, 0);
-          this.beginCurrentTurn();
+          this.finishIntro();
         }
       }
 
@@ -1032,15 +1103,29 @@ class SnowHourglassGame {
       this.syncVisualsAndPlaque();
     }
 
+    if (this.phase==='flip') this.renderer.shadowMap.needsUpdate=true;
+    const eye=this.camera.position;
+    const inside=this.phase!=='flip' && eye.y<=this.config.HOURGLASS.upperDomeTopY+.01 &&
+      Math.hypot(eye.x,eye.z)<this.config.HOURGLASS.villageRadius;
+    this.hourglassAssembly.refs.view(inside,this.phase==='flip');
     this.renderer.render(this.scene, this.camera);
 
     // 采集实时性能指标（帧率、draw calls、三角面数）
     this.perf.frameCount += 1;
-    this.perf.accumTime += dt;
+    this.perf.accumTime += elapsed;
     this.perf.calls = this.renderer.info.render.calls;
     this.perf.triangles = this.renderer.info.render.triangles;
     if (this.perf.accumTime >= 0.5) {
       this.perf.fps = Math.round(this.perf.frameCount / this.perf.accumTime);
+      // Keep the HUD at native resolution. Only scale the 3D buffer after sustained load.
+      if(!this.screenshotFrozen && this.levelIndex===0 && this.phase!=='flip'){
+        this.slowFrames=this.perf.fps<53 ? this.slowFrames+1 : 0;
+        const ratio=this.renderer.getPixelRatio();
+        if(this.slowFrames>=3 && ratio>.81){
+          this.renderer.setPixelRatio(Math.max(.81,ratio*.9));
+          this.slowFrames=0;
+        }
+      }
       this.perf.frameCount = 0;
       this.perf.accumTime = 0;
       this.hud.updatePerfStats({

@@ -69,7 +69,8 @@ class CurlingAiSkip {
     const drawSpeed = estimateSpeedForDistance(drawDist * 0.985, world.snowLevel, levelPhysics, cfg);
 
     if (presetId === 'guard') {
-      const targetZ = side * cfg.SHEET.guardLineZ;
+      // Opposing deliveries start across the house. Protect the opponent-facing lane.
+      const targetZ = -side * cfg.SHEET.guardLineZ;
       const guardDist = Math.abs(startZ - targetZ);
       const guardSpeed = estimateSpeedForDistance(guardDist, world.snowLevel, levelPhysics, cfg);
       const targetX = activeOwn.length > 0 ? Math.max(-1.2, Math.min(1.2, activeOwn[0].x * 0.6)) : 0;
@@ -167,7 +168,7 @@ class CurlingAiSkip {
     }
 
     // B. Guard 中路设防候选（尤其在己方已有得分壶或对手握有 Hammer 时极具战略价值）
-    const guardZList = [side * 3.8, side * 4.55];
+    const guardZList = [-side * cfg.SHEET.guardLineZ, -side * (cfg.SHEET.outerRingRadius + cfg.SHEET.stoneRadius)];
     const guardXList = [0, -0.85, 0.85];
     for (const gz of guardZList) {
       const gSpeed = estimateSpeedForDistance(Math.abs(startZ - gz), world.snowLevel, levelPhysics, cfg);
@@ -283,8 +284,17 @@ class CurlingAiSkip {
       let utility = this.scoreWorldState(sim.world, team, oppTeam, ruleMode, skip, endState) - baseEval;
 
       // 鼓励在真实盘面中体现战术性格（如己方内圈领先时设 Guard、敌方多壶威胁时打 Take-out）
-      if (cand.tactic === 'guard' && activeOwn.some((s) => Math.hypot(s.x, s.z) < cfg.SHEET.innerRingRadius)) {
-        utility += 0.65 * skip.tacticalDepth;
+      if (cand.tactic === 'guard' && ruleMode==='points' && baseEval>0 &&
+          endState?.status!=='tiebreaker' && endState?.stonesLeft?.[oppTeam]!==0 &&
+          sim.stone.state==='active' && -side*sim.stone.z>cfg.SHEET.outerRingRadius) {
+        // Only count a shield that actually obstructs the opponent's direct take-out.
+        const entry=cfg.TEAMS[oppTeam].deliveryZ;
+        const protectedStone=activeOwn.some(s=>{
+          if(Math.hypot(s.x,s.z)>=cfg.SHEET.innerRingRadius)return false;
+          const fraction=(sim.stone.z-entry)/(s.z-entry);
+          return fraction>0 && fraction<1 && Math.abs(sim.stone.x-s.x*fraction)<cfg.SHEET.stoneRadius*1.65;
+        });
+        if(protectedStone)utility+=cfg.RULES.pointsSink*1.1*skip.tacticalDepth;
       }
       if ((cand.tactic === 'takeout' || cand.tactic === 'double') && oppThreats.length > 0) {
         utility += 0.35 * skip.aggression;

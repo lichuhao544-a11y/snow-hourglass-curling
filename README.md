@@ -22,7 +22,8 @@ Join the competition on [make.fun](https://make.fun/r/pv3q0nff).
 - `physics.js` — Pure headless fixed-timestep (`120Hz`, 2 substeps) 2D proxy physics: curl, sweeping line-straightening, dynamic snow friction, suction, and 3-parameter sink gate.
 - `rules.js` — End lifecycle, hammer rotation, `LAST PAIR` throw equalization, tiebreaker loop, dual rule modes, and 12-team bracket controller.
 - `ai.js` — Candidate shot search over `physics.js` simulation across 5 distinct skip tiers.
-- `assetLoader.js` — Asset bridge (`buildVillage`, `buildHourglass`, `buildCabinInterior`, `updateSnowVisuals`) with instanced procedural placeholders ready for seamless art-branch merge.
+- `assets.js`, `pineLodge.js`, `equipment.js` and `snowGlobe.js` build the lanterns, Pine Lodge rink, curlers, stones, glass and room procedurally. `assetLoader.js` connects these to the game and retains the generic scenery for venues 2 through 8.
+- `collection.js` and `css/club.css` provide the local trophy cabinet and scoreboard. A standard tour lasts eight ends. Each match win unlocks one additional starting venue in this browser. Tournament matches last two ends.
 - `camera.js` — 4-stage skippable intro path (cabin hearth → glass push → glass pass → rink), in-bulb aim, follow, top-down, overview, and flip cameras.
 - `input.js` — Keyboard + pointer drag-and-release aiming, spin, presets (`1-6`), and live sweeping (`Space` / mouse hold).
 - `audio.js` — Procedural WebAudio synthesizer (hearth crackle, glass pass, ice slide, sweeping, granite collision, glass resonance, sink chime, hourglass flip).
@@ -38,6 +39,7 @@ Join the competition on [make.fun](https://make.fun/r/pv3q0nff).
 2. Run core physics & rules verification:
    ```bash
    node tests/verify-core.mjs
+   node tests/guard-lines.cjs
    ```
 3. Build make.fun submission output:
    ```bash
