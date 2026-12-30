@@ -1,13 +1,4 @@
-/**
- * game/js/input.js — 键鼠双模投壶操控、拉弦瞄准、刷冰弯线与 6 种 Shot 预设交互
- *
- * 系统清单：
- * - 键盘微调：A/D 或 ←/→ 调整瞄准角，W/S 或 ↑/↓ 调整投壶初速度，Q/E 调整旋转（Curl），Space/Enter 投壶，滑行期长按 Space 刷冰
- * - 鼠标直觉交互：在冰面画布按住拖拽微调瞄准线与蓄力，松手发射；滑行期间按住鼠标左键刷冰
- * - 6 种 Shot 瞄准辅助预设（1~6 快捷键或按钮）：只填充建议瞄准参数并实时更新预测虚线，绝非技能作弊
- * - 辅助热键：V 切换视角、T 打开 12 队锦标赛签表、Esc/P 设置面板、M 静音、任意点击/空格跳过入场动画
- */
-
+// Keyboard and pointer bindings. Space launches while aiming and sweeps during travel.
 class CurlingInputController {
   constructor(canvas, config, callbacks) {
     this.canvas = canvas;
@@ -41,7 +32,6 @@ class CurlingInputController {
     window.addEventListener('pointerup', this.onPointerUp);
   }
 
-  /** 应用指定预设或重置参数 */
   setAimParams(params) {
     const P = this.config.PHYSICS;
     if (typeof params.angle === 'number' || typeof params.aimAngle === 'number') {
@@ -60,7 +50,6 @@ class CurlingInputController {
     if (this.callbacks.onAimChanged) this.callbacks.onAimChanged(this.aim);
   }
 
-  /** 返回当前玩家是否正在按住刷冰 */
   isSweepingRequested() {
     return this.keys.has('Space') || this.pointerSweepHeld || this.uiSweepHeld;
   }
@@ -69,7 +58,6 @@ class CurlingInputController {
     this.uiSweepHeld = Boolean(held);
   }
 
-  /** 每帧平滑响应持续按键微调（仅在玩家瞄准回合生效） */
   update(dt, phase) {
     if (!this.enabled || phase !== 'player-aim') return;
     const P = this.config.PHYSICS;
@@ -131,7 +119,7 @@ class CurlingInputController {
     }
 
     if (!this.keys.has(ev.code)) {
-      // 快捷键 1~6 选择 6 种 Shot 瞄准辅助预设
+
       if (phase === 'player-aim' && ev.code.startsWith('Digit')) {
         const idx = Number(ev.code.replace('Digit', '')) - 1;
         const preset = this.config.SHOT_PRESETS[idx];
@@ -188,7 +176,6 @@ class CurlingInputController {
     const dy = ev.clientY - this.pointerStart.y;
     const P = this.config.PHYSICS;
 
-    // 水平拖拽调瞄准角，向下拉弦增加投壶初速度
     const nextAngle = Math.max(-P.maxAimAngleRad, Math.min(P.maxAimAngleRad, this.pointerStart.angle + dx * 0.0022));
     const nextSpeed = Math.max(P.minLaunchSpeed, Math.min(P.maxLaunchSpeed, this.pointerStart.speed + dy * 0.018));
     this.aim.angle = nextAngle;
@@ -203,7 +190,7 @@ class CurlingInputController {
     if (this.pointerDragging) {
       const dist = Math.hypot(ev.clientX - this.pointerStart.x, ev.clientY - this.pointerStart.y);
       this.pointerDragging = false;
-      // 只有明显向下拉弦（> 36px）才在松手时发射，轻微拖拽仅作瞄准微调避免误触
+
       const dy = ev.clientY - this.pointerStart.y;
       if (dist > 36 && dy > 28 && this.callbacks.onLaunch) {
         this.callbacks.onLaunch({ ...this.aim });

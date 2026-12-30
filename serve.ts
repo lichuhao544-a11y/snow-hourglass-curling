@@ -1,8 +1,4 @@
-/**
- * serve.ts — 本地静态开发服务器（Node 22 标准库）
- * 用法：node serve.ts [--port 8080]
- */
-
+// Local static preview server.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -63,5 +59,5 @@ const server = createServer((req, res) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Snow Hourglass Curling serving game/ at http://127.0.0.1:${PORT}/`);
+  console.log(`Snowglass Curling serving game/ at http://127.0.0.1:${PORT}/`);
 });

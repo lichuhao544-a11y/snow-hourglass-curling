@@ -1,4 +1,4 @@
-# Snow Hourglass Curling · 雪沙漏冰壶
+# SNOWGLASS CURLING
 
 [![make.fun Competition](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/c/best-curling-game-20261228-2125)
 [![Live Rank](https://make.fun/badge/best-curling-game-20261228-2125/lichuhao544-a11y/snow-hourglass-curling/rank.svg)](https://make.fun/c/best-curling-game-20261228-2125)
@@ -16,13 +16,30 @@ Join the competition on [make.fun](https://make.fun/r/pv3q0nff).
 - **Physics-Simulated AI & Shot Presets**: 6 aiming presets (`Draw`, `Guard`, `Take-out`, `Freeze`, `Raise`, `Double`) provide honest physics preview lines; 5 AI skips run forward trajectory search through the exact same fixed-timestep engine.
 - **8 Worlds & 12-Team Cup**: 8 distinct miniature worlds with unique physics modifiers (glazed slick patches, uneven snow drifts, coastal crosswind, asymmetric rails, high-curl frost, clocktower chime surges, midnight glass ice) plus a 12-team tournament bracket (4 seeded byes + 8 play-in teams).
 
+## The eight-end tour
+
+Start at Pine Lodge and play through every venue. A match win lets you choose another starting venue on your next visit. Snow drains on delivery and while stones are moving. Take your time to aim.
+
+| Venue | What to watch for |
+|---|---|
+| Pine Lodge | Use the even ice to judge a draw. |
+| Ice Fishery | Stones coast farther across the two blue patches. |
+| Yule Market | Avoid deep drifts or use them to slow a shot. |
+| Beacon Cove | Aim left to compensate for the crosswind. |
+| Alpine Rail | The left lane runs faster than the right. |
+| Aurora Camp | Stronger curl helps you bend around guards. |
+| Clocktower | A gold ring marks three seconds of faster snow loss. |
+| Ice Palace | Use less power on the slickest ice of the tour. |
+
+The four views in `shots.json` replay a seeded end at Yule Market, the third venue (zero-based index 2). Screenshot mode freezes the action and does not grant cabinet unlocks.
+
 ## Architecture (`game/js/`)
 - `config.js` — Single source of truth for XZ coordinates, sink/suction/friction parameters, 8 worlds, 5 AI skips, 6 presets, and tournament teams.
 - `rng.js` — Deterministic seeded RNG (`Mulberry32`) for reproducible gameplay and screenshot states.
 - `physics.js` — Pure headless fixed-timestep (`120Hz`, 2 substeps) 2D proxy physics: curl, sweeping line-straightening, dynamic snow friction, suction, and 3-parameter sink gate.
 - `rules.js` — End lifecycle, hammer rotation, `LAST PAIR` throw equalization, tiebreaker loop, dual rule modes, and 12-team bracket controller.
 - `ai.js` — Candidate shot search over `physics.js` simulation across 5 distinct skip tiers.
-- `assets.js`, `pineLodge.js`, `equipment.js` and `snowGlobe.js` build the lanterns, Pine Lodge rink, curlers, stones, glass and room procedurally. `assetLoader.js` connects these to the game and retains the generic scenery for venues 2 through 8.
+- `assets.js`, `pineLodge.js`, `equipment.js` and `snowGlobe.js` build the lanterns, Pine Lodge rink, curlers, stones, glass and room procedurally. `assetLoader.js` connects these to the game and `venues.js` builds seven themed venues, their animated landmarks and the ice markings for local friction changes.
 - `collection.js` and `css/club.css` provide the local trophy cabinet and scoreboard. A standard tour lasts eight ends. Each match win unlocks one additional starting venue in this browser. Tournament matches last two ends.
 - `camera.js` — 4-stage skippable intro path (cabin hearth → glass push → glass pass → rink), in-bulb aim, follow, top-down, overview, and flip cameras.
 - `input.js` — Keyboard + pointer drag-and-release aiming, spin, presets (`1-6`), and live sweeping (`Space` / mouse hold).
@@ -40,6 +57,7 @@ Join the competition on [make.fun](https://make.fun/r/pv3q0nff).
    ```bash
    node tests/verify-core.mjs
    node tests/guard-lines.cjs
+   node tests/venues.cjs
    ```
 3. Build make.fun submission output:
    ```bash

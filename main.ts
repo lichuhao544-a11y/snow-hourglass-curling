@@ -1,12 +1,4 @@
-/**
- * main.ts — Snow Hourglass Curling 比赛打包提交入口（Node 22 标准库，零外部依赖）
- *
- * 职责：
- * - 将仓库中的 game/ 与 screenshots/ 完整复制到输出目录（MAKEFUN_OUTPUT_DIR 或 /output）
- * - 调用未修改的官方 vendor/makefun-game.ts 中的 buildDossier 生成逐字节确定的 dossier.json
- * - 校验输出是否满足官方文件数、总字节数、单张截图 256 KiB 与目录结构门禁，遇拒绝时输出完整诊断
- */
-
+// Build a deterministic offline dossier using the vendored competition packager.
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +7,6 @@ import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-g
 const REPO_ROOT = fileURLToPath(new URL('.', import.meta.url));
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-// 严格对齐 best-curling-game-20261228-2125 门禁上限
 const ENTRY_CAPS: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -73,11 +64,11 @@ function packageEntry(): void {
     const gameStats = summarizeDirectory(outGame);
     const shotStats = summarizeDirectory(outShots);
     console.log(
-      `[Snow Hourglass Curling] Packaged -> ${OUTPUT_DIR} | game: ${gameStats.files} files (${gameStats.bytes} bytes) | screenshots: ${shotStats.files} files (${shotStats.bytes} bytes) | dossier: ${dossierBytes.length} bytes`,
+      `[Snowglass Curling] Packaged -> ${OUTPUT_DIR} | game: ${gameStats.files} files (${gameStats.bytes} bytes) | screenshots: ${shotStats.files} files (${shotStats.bytes} bytes) | dossier: ${dossierBytes.length} bytes`,
     );
   } catch (err) {
     if (err instanceof DossierError) {
-      console.error(`[Snow Hourglass Curling] buildDossier refused entry (${err.limit ?? 'rule'}): ${err.message}`);
+      console.error(`[Snowglass Curling] buildDossier refused entry (${err.limit ?? 'rule'}): ${err.message}`);
       process.exitCode = 1;
       return;
     }

@@ -1,67 +1,47 @@
-/**
- * game/js/config.js — 雪沙漏冰壶（Snow Hourglass Curling）唯一配置契约与数据表
- *
- * 系统清单：
- * - 统一米制世界坐标契约（冰台 XZ 平面，洞口在原点 (0, 0)，对齐木屋 5×4m / 松树 6m / 星灯 3.6m）
- * - 冰壶物理、固定时间步长、入洞三参数（sinkRadius / sinkMaxSpeed / sinkHoldTime）与低速洞口雪流吸附
- * - 混合雪层时钟（滑行耗时 + 每投固定消耗）、摩擦连续下限与双规则模式（points / suddenSink）
- * - 8 关微缩雪球景观与独立物理机制参数表
- * - 5 档 AI Skip 决策参数表、6 种 Shot 瞄准辅助预设表与 12 队锦标赛签表
- *
- * 边界说明：本文件由游戏本体维护，美术资产模块（Codex assets.js）只读引用，双方严禁各写一份坐标常数。
- */
-
+// World units are meters, seconds and radians. The neck is at the XZ origin.
+// Blue delivers from +Z and red from -Z. Both use the same physical constants.
 const GAME_META = {
-  title: 'Snow Hourglass Curling',
-  subtitle: '雪沙漏冰壶',
+  title: 'Snowglass Curling',
+  subtitle: 'The Winter Collection',
   version: '1.0.0',
   scaleCaption: '8 WORLDS · 12-TEAM CUP · 16 STONES/END',
-  defaultRuleMode: 'points', // "points"（默认积分闭环） | "suddenSink"（先入洞直接胜 end）
+  defaultRuleMode: 'points',
   defaultLevelIndex: 0,
   defaultSkipIndex: 1,
   defaultEndsPerMatch: 4,
 };
 
-/**
- * 冰台与 House 坐标契约（单位：米；XZ 平面，y = 0 为冰面，原点 (0, 0) 为沙漏口圆心）
- */
 const SHEET_CONFIG = {
   halfWidth: 4.2,
   halfLength: 10.6,
-  deliveryZ: 9.2,          // 双方站在洞口两侧对投：蓝队(player)在 +9.2m 朝 -Z 投，红队(ai)在 -9.2m 朝 +Z 投
+  deliveryZ: 9.2,
   hogLineZ: 5.4,
   backBoundaryZ: 10.35,
   guardLineZ: 4.35,
-  outerRingRadius: 3.45,   // 外圈 1 分区半径
-  innerRingRadius: 1.85,   // 内圈 2 分区半径
-  holeVisualRadius: 0.68,  // 洞口冰缘可视化半径
-  stoneRadius: 0.34,       // 冰壶物理代理圆半径
-  stoneHeight: 0.24,       // 冰壶总高度
+  outerRingRadius: 3.45,
+  innerRingRadius: 1.85,
+  holeVisualRadius: 0.68,
+  stoneRadius: 0.34,
+  stoneHeight: 0.24,
   stoneMass: 1.0,
   wallBuffer: 0.04,
 };
 
-/**
- * 沙漏宏观几何契约（用于相机路径、外部展示机位、下球收集区与 Codex 资产对齐）
- */
 const HOURGLASS_CONFIG = {
-  villageRadius: 16.4,     // 上半球微缩村庄雪盘半径
-  bulbRadius: 19.2,        // 玻璃球最大半径
-  upperDeckY: 0.0,         // 上半球冰台高度
-  upperDomeTopY: 14.2,     // 上半球顶部收口高度
-  neckY: -6.8,             // 沙漏细颈中心高度（黄金比例紧凑双球）
-  neckRadius: 1.55,        // 细颈通道半径（大于洞口便于冰壶与雪流落入下球）
-  lowerCenterY: -13.6,     // 下半球中心高度
-  lowerFloorY: -19.2,      // 下半球底部积雪基座高度
-  plaqueY: -21.2,          // 木底座铭牌中心高度
-  baseRadius: 18.4,        // 上下木底座半径
-  pillarRadius: 17.5,      // 四根木框立柱分布半径
+  villageRadius: 16.4,
+  bulbRadius: 19.2,
+  upperDeckY: 0.0,
+  upperDomeTopY: 14.2,
+  neckY: -6.8,
+  neckRadius: 1.55,
+  lowerCenterY: -13.6,
+  lowerFloorY: -19.2,
+  plaqueY: -21.2,
+  baseRadius: 18.4,
+  pillarRadius: 17.5,
   pillarCount: 4,
 };
 
-/**
- * 核心物理、入洞三参数、雪流吸附与刷冰弯线参数
- */
 const PHYSICS_CONFIG = {
   gravity: 9.81,
   fixedDt: 1 / 120,
@@ -69,76 +49,63 @@ const PHYSICS_CONFIG = {
   maxFrameDt: 0.05,
   maxSimSecondsPerShot: 18.0,
 
-  // 速度与碰撞
   minLaunchSpeed: 3.0,
   maxLaunchSpeed: 10.6,
-  maxAimAngleRad: 0.42,    // 最大左右偏角约 ±24°
+  maxAimAngleRad: 0.42,
   stopSpeed: 0.045,
-  restitution: 0.88,       // 花岗岩壶互撞弹性
-  wallRestitution: 0.46,   // 冰台边界/玻璃护栏反弹
+  restitution: 0.88,
+  wallRestitution: 0.46,
   angularDamping: 0.45,
 
-  // 摩擦连续变化（随雪层厚度 1 -> 0 变薄、冰面变滑，但存在明确下限防止无限滑行）
   frictionFullSnow: 0.235,
   frictionEmptySnow: 0.115,
   frictionMinClamp: 0.072,
   frictionMaxClamp: 0.36,
 
-  // 旋转弧线（Curl）与刷冰（Sweep）
-  curlBaseAccel: 0.68,     // 弧线基准横向加速度（满旋约 0.9~1.4m 肉眼可见冰壶弧线）
-  curlLowSpeedBoost: 1.15, // 减速末段更明显拐弯
+  curlBaseAccel: 0.68,
+  curlLowSpeedBoost: 1.15,
   curlSpeedScale: 0.38,
-  sweepFrictionFactor: 0.70,  // 刷冰降低 30% 局部摩擦，明显滑得更远
-  sweepCurlFactor: 0.16,      // 刷冰熔出微水膜显著拉直轨迹（削减 84% 横向咬冰弯线）
-  sweepEnergyMax: 4.5,        // 每壶最多有效刷冰秒数
-  brushTrailSampleDist: 0.18, // 刷冰亮线采样间距（米）
+  sweepFrictionFactor: 0.70,
+  sweepCurlFactor: 0.16,
+  sweepEnergyMax: 4.5,
+  brushTrailSampleDist: 0.18,
 
-  // 入洞三参数（必须同时满足半径 + 速度阈值 + 持续时间，高速壶掠过洞口不进）
   sinkRadius: 0.48,
   sinkMaxSpeed: 1.55,
   sinkHoldTime: 0.24,
-  skimBumpImpulse: 0.16,      // 高速过洞时的轻微颠簸减速与雪花溅射参数
+  skimBumpImpulse: 0.16,
   skimSpeedRetention: 0.93,
 
-  // 洞口雪流吸附（仅对近洞、低速壶产生可感知柔和向心拉力，不吸高速壶）
   suctionRadius: 1.18,
   suctionStrength: 1.05,
   suctionMaxSpeed: 1.85,
 };
 
-/**
- * 雪层时钟与计分规则参数
- */
 const RULES_CONFIG = {
-  stonesPerTeam: 8,         // 每 end 双方各 8 壶，共 16 壶
+  stonesPerTeam: 8,
   totalStonesPerEnd: 16,
-  pointsSink: 3,            // 入洞即时锁定 3 分
-  pointsInner: 2,           // end 结算时停在内圈 2 分
-  pointsOuter: 1,           // end 结算时停在外圈 1 分
+  pointsSink: 3,
+  pointsInner: 2,
+  pointsOuter: 1,
 
-  // 雪层混合消耗制（仅在有效滑行阶段与投出瞬间消耗；瞄准、AI 思考、动画、暂停均不消耗）
-  snowDrainPerShot: 0.042,        // 每投固定消耗 4.2%
-  snowDrainPerSlideSec: 0.0085,   // 滑行阶段每秒消耗 0.85%
-  snowWarningThreshold: 0.22,     // 低于 22% 时 UI 与雪流给出紧迫提示
+  snowDrainPerShot: 0.042,
+  snowDrainPerSlideSec: 0.0085,
+  snowWarningThreshold: 0.22,
 
-  // 加赛闭环参数（顺序投且冰场清空重置，同雪层厚度，仍平局则雪层每轮变薄继续加赛，杜绝死局）
   tiebreakerMode: 'sequential-reset',
   tiebreakerInitialSnow: 0.42,
   tiebreakerSnowStep: 0.08,
   tiebreakerMinSnow: 0.10,
-  tiebreakerDistanceEps: 0.015,   // 离洞距离差小于 1.5cm 视为精确平局，继续下一轮加赛
+  tiebreakerDistanceEps: 0.015,
 };
 
-/**
- * 队伍配色（低饱和微缩工艺质感：深普鲁士蓝釉 vs 暖绯红釉）
- */
 const TEAM_CONFIG = {
   player: {
     id: 'player',
     name: 'BLUE HEARTH',
-    labelZh: '蓝队（玩家）',
+    label: 'Blue',
     short: 'BLU',
-    side: 1,               // +Z 端发球，朝 -Z 投向洞口
+    side: 1,
     deliveryZ: SHEET_CONFIG.deliveryZ,
     colorHex: '#2f6f9f',
     trimHex: '#d9c69e',
@@ -147,9 +114,9 @@ const TEAM_CONFIG = {
   ai: {
     id: 'ai',
     name: 'CRIMSON PINE',
-    labelZh: '红队（对手）',
+    label: 'Red',
     short: 'RED',
-    side: -1,              // -Z 端发球，朝 +Z 投向洞口
+    side: -1,
     deliveryZ: -SHEET_CONFIG.deliveryZ,
     colorHex: '#a83b36',
     trimHex: '#e0c693',
@@ -157,16 +124,13 @@ const TEAM_CONFIG = {
   },
 };
 
-/**
- * 6 种 Shot 瞄准辅助预设（仅给出推荐目标点、力度区间与旋转建议，绝非技能作弊）
- */
 const SHOT_PRESETS = [
   {
     id: 'draw',
     name: 'Draw',
-    labelZh: '精准入洞',
+    label: 'Draw',
     hotkey: '1',
-    desc: '轻柔停在洞口边缘，利用低速吸附与停留时间稳稳入洞锁 3 分。',
+    desc: 'Ease the stone toward the hole. A slow stone drops through.',
     targetOffsetZ: 0.0,
     targetOffsetX: 0.0,
     speedFactor: 0.56,
@@ -176,9 +140,9 @@ const SHOT_PRESETS = [
   {
     id: 'guard',
     name: 'Guard',
-    labelZh: '中路设防',
+    label: 'Guard',
     hotkey: '2',
-    desc: '停在洞口前方防线挡住对手直线，保护己方内圈优势壶。',
+    desc: 'Block a direct approach to protect a scoring stone.',
     targetOffsetZ: 4.35,
     targetOffsetX: 0.0,
     speedFactor: 0.36,
@@ -188,9 +152,9 @@ const SHOT_PRESETS = [
   {
     id: 'takeout',
     name: 'Take-out',
-    labelZh: '大力清场',
+    label: 'Take-out',
     hotkey: '3',
-    desc: '高速直击对手得分壶将其撞出环区，速度过洞不会误入洞。',
+    desc: 'Hit an opposing stone hard enough to clear the rings.',
     targetOffsetZ: 0.0,
     targetOffsetX: 0.0,
     speedFactor: 0.90,
@@ -200,9 +164,9 @@ const SHOT_PRESETS = [
   {
     id: 'freeze',
     name: 'Freeze',
-    labelZh: '贴壶死锁',
+    label: 'Freeze',
     hotkey: '4',
-    desc: '以轻巧力道紧贴对手壶前停住，使其难以被单飞清除。',
+    desc: 'Stop against an opposing stone to make removal harder.',
     targetOffsetZ: 0.72,
     targetOffsetX: 0.0,
     speedFactor: 0.50,
@@ -212,9 +176,9 @@ const SHOT_PRESETS = [
   {
     id: 'raise',
     name: 'Raise',
-    labelZh: '推进己壶',
+    label: 'Raise',
     hotkey: '5',
-    desc: '撞击前方己方防守壶，将它轻推进内圈甚至直接送入洞口。',
+    desc: 'Nudge a friendly guard into scoring position.',
     targetOffsetZ: 2.2,
     targetOffsetX: 0.0,
     speedFactor: 0.74,
@@ -224,9 +188,9 @@ const SHOT_PRESETS = [
   {
     id: 'double',
     name: 'Double',
-    labelZh: '双飞解围',
+    label: 'Double',
     hotkey: '6',
-    desc: '切入两颗敌壶之间的夹角，借助高速碰撞一次清除双威胁。',
+    desc: 'Find an angle that clears two opposing stones.',
     targetOffsetZ: -0.25,
     targetOffsetX: 0.35,
     speedFactor: 0.96,
@@ -235,14 +199,11 @@ const SHOT_PRESETS = [
   },
 ];
 
-/**
- * 5 档 AI Skip 参数表（同源物理模拟器搜索；难度差异体现在采样、精度、战术视野与刷冰纠偏）
- */
 const AI_SKIPS = [
   {
     id: 'helena',
     name: 'Helena Frost',
-    titleZh: '初雪学徒',
+    title: 'Rookie',
     tier: 1,
     candidateBudget: 18,
     angleJitter: 0.052,
@@ -251,12 +212,12 @@ const AI_SKIPS = [
     sweepSkill: 0.05,
     tacticalDepth: 0.55,
     aggression: 0.35,
-    bio: '偏爱稳妥的正面轻推，偶尔会低估雪层变薄后的滑行增距。',
+    bio: 'Favors straight draws and sometimes overshoots on thin snow.',
   },
   {
     id: 'tobias',
     name: 'Tobias Birch',
-    titleZh: '松林村长',
+    title: 'Club Skip',
     tier: 2,
     candidateBudget: 28,
     angleJitter: 0.032,
@@ -265,12 +226,12 @@ const AI_SKIPS = [
     sweepSkill: 0.35,
     tacticalDepth: 0.72,
     aggression: 0.52,
-    bio: '擅长架设中路 Guard 与及时 Take-out，懂得利用后手 Hammer。',
+    bio: 'Uses central guards and saves take-outs for the hammer.',
   },
   {
     id: 'linnea',
     name: 'Linnea Cove',
-    titleZh: '冰湖领航',
+    title: 'Navigator',
     tier: 3,
     candidateBudget: 40,
     angleJitter: 0.020,
@@ -279,12 +240,12 @@ const AI_SKIPS = [
     sweepSkill: 0.62,
     tacticalDepth: 0.86,
     aggression: 0.64,
-    bio: '精于弧线绕障与 Freeze 贴防，会根据雪层变化主动刷冰微调。',
+    bio: 'Sweeps to curl around guards and freeze against rivals.',
   },
   {
     id: 'soren',
     name: 'Soren Bell',
-    titleZh: '钟楼棋手',
+    title: 'Strategist',
     tier: 4,
     candidateBudget: 54,
     angleJitter: 0.012,
@@ -293,12 +254,12 @@ const AI_SKIPS = [
     sweepSkill: 0.82,
     tacticalDepth: 0.94,
     aggression: 0.74,
-    bio: '精密计算剩余雪量与双飞角度，擅长在最后一轮翻盘夺分。',
+    bio: 'Times doubles to steal the final pair.',
   },
   {
     id: 'astrid',
     name: 'Astrid Glaze',
-    titleZh: '午夜大宗师',
+    title: 'Grandmaster',
     tier: 5,
     candidateBudget: 68,
     angleJitter: 0.006,
@@ -307,21 +268,18 @@ const AI_SKIPS = [
     sweepSkill: 0.95,
     tacticalDepth: 1.0,
     aggression: 0.82,
-    bio: '全盘搜索最优解，精准拿捏入洞三参数并在极限冰面上刷线定胜。',
+    bio: 'Searches a wide range of shots and controls weight on fast ice.',
   },
 ];
 
-/**
- * 8 关微缩雪球景观与独立物理差异参数表（每关拥有真实物理机制差异）
- */
 const LEVELS_CONFIG = [
   {
     id: 'pine-lodge',
     index: 0,
     name: 'Pine Lodge Dusk',
-    nameZh: '松林木屋',
+    shortName: 'Pine Lodge',
     mechanicTag: 'STANDARD ICE · BALANCED SNOW',
-    mechanicZh: '标准均衡冰场，黄昏暖窗新手教学关',
+    mechanic: 'Learn to draw on even ice. The thinner the snow, the farther stones slide.',
     skipIndex: 0,
     palette: {
       skyTop: 0x0f1a28,
@@ -366,9 +324,9 @@ const LEVELS_CONFIG = [
     id: 'frozen-fishery',
     index: 1,
     name: 'Frozen Fishery Lake',
-    nameZh: '冰湖渔村',
+    shortName: 'Ice Fishery',
     mechanicTag: 'GLAZED SLICK ICE PATCHES',
-    mechanicZh: '冰面存在两处镜面低摩擦冰斑，过斑明显提速',
+    mechanic: 'Two blue patches reduce drag. Ease off the power when crossing them.',
     skipIndex: 1,
     palette: {
       skyTop: 0x102030,
@@ -395,8 +353,8 @@ const LEVELS_CONFIG = [
       chimeDuration: 0.0,
       chimeDrainMult: 1.0,
       zones: [
-        { kind: 'slick', x: -1.65, z: -2.1, rx: 1.9, rz: 2.5, frictionMult: 0.66, label: '镜面冰斑' },
-        { kind: 'slick', x: 1.75, z: 2.3, rx: 1.85, rz: 2.4, frictionMult: 0.68, label: '镜面冰斑' },
+        { kind: 'slick', x: -1.65, z: -2.1, rx: 1.9, rz: 2.5, frictionMult: 0.66, label: 'Glazed ice' },
+        { kind: 'slick', x: 1.75, z: 2.3, rx: 1.85, rz: 2.4, frictionMult: 0.68, label: 'Glazed ice' },
       ],
     },
     props: {
@@ -412,9 +370,9 @@ const LEVELS_CONFIG = [
     id: 'yule-market',
     index: 2,
     name: 'Winter Market Square',
-    nameZh: '圣诞集市',
+    shortName: 'Yule Market',
     mechanicTag: 'UNEVEN SNOW DRIFT ZONES',
-    mechanicZh: '集市两侧积雪深厚阻力大，中道抛光偏滑',
+    mechanic: 'Snowdrifts slow the flanks. The polished center runs fast.',
     skipIndex: 1,
     palette: {
       skyTop: 0x161829,
@@ -441,9 +399,9 @@ const LEVELS_CONFIG = [
       chimeDuration: 0.0,
       chimeDrainMult: 1.0,
       zones: [
-        { kind: 'drift', x: -2.25, z: 3.1, rx: 1.7, rz: 2.4, frictionMult: 1.40, label: '深雪堆' },
-        { kind: 'drift', x: 2.25, z: -3.1, rx: 1.7, rz: 2.4, frictionMult: 1.38, label: '深雪堆' },
-        { kind: 'slick', x: 0.0, z: 1.7, rx: 1.35, rz: 1.6, frictionMult: 0.80, label: '抛光中道' },
+        { kind: 'drift', x: -2.25, z: 3.1, rx: 1.7, rz: 2.4, frictionMult: 1.40, label: 'Snowdrift' },
+        { kind: 'drift', x: 2.25, z: -3.1, rx: 1.7, rz: 2.4, frictionMult: 1.38, label: 'Snowdrift' },
+        { kind: 'slick', x: 0.0, z: 1.7, rx: 1.35, rz: 1.6, frictionMult: 0.80, label: 'Polished lane' },
       ],
     },
     props: {
@@ -459,9 +417,9 @@ const LEVELS_CONFIG = [
     id: 'lighthouse-coast',
     index: 3,
     name: 'Lighthouse Cove',
-    nameZh: '灯塔海岸',
+    shortName: 'Beacon Cove',
     mechanicTag: 'COASTAL CROSSWIND GUSTS',
-    mechanicZh: '蓝调海岸横向阵风持续把滑行壶推向右侧',
+    mechanic: 'Gusts push stones right. Aim to the left of your target.',
     skipIndex: 2,
     palette: {
       skyTop: 0x091626,
@@ -502,9 +460,9 @@ const LEVELS_CONFIG = [
     id: 'alpine-station',
     index: 4,
     name: 'Alpine Rail Station',
-    nameZh: '山间车站',
+    shortName: 'Alpine Rail',
     mechanicTag: 'ASYMMETRIC LEFT / RIGHT ICE',
-    mechanicZh: '左侧轨道阴面快冰、右侧阳面偏涩，左右进线截然不同',
+    mechanic: 'The left lane runs faster than the right.',
     skipIndex: 2,
     palette: {
       skyTop: 0x121c2a,
@@ -526,7 +484,7 @@ const LEVELS_CONFIG = [
       windX: 0.0,
       windPulseAmp: 0.0,
       windPulsePeriod: 8.0,
-      asymmetryX: 0.24,    // x < 0 摩擦低（快），x > 0 摩擦高（慢）
+      asymmetryX: 0.24,
       chimePeriod: 0.0,
       chimeDuration: 0.0,
       chimeDrainMult: 1.0,
@@ -545,9 +503,9 @@ const LEVELS_CONFIG = [
     id: 'aurora-camp',
     index: 5,
     name: 'Aurora Timber Camp',
-    nameZh: '极光营地',
+    shortName: 'Aurora Camp',
     mechanicTag: 'HIGH-CURL FROSTED PEBBLE',
-    mechanicZh: '极地粗霜冰面使旋转弧线放大 55%，绕柱弧线极其锋利',
+    mechanic: 'Frost amplifies curl. Use less spin for a straight approach.',
     skipIndex: 3,
     palette: {
       skyTop: 0x071a24,
@@ -588,9 +546,9 @@ const LEVELS_CONFIG = [
     id: 'old-clocktower',
     index: 6,
     name: 'Old Clocktower Ward',
-    nameZh: '老城钟楼',
+    shortName: 'Clocktower',
     mechanicTag: 'CHIME SURGE SNOW DRAIN',
-    mechanicZh: '钟楼整点共鸣时段雪流速率翻倍，考验节奏与末轮布局',
+    mechanic: 'The clock chimes every nine seconds of play. Snow drains faster for three seconds.',
     skipIndex: 3,
     palette: {
       skyTop: 0x141724,
@@ -631,9 +589,9 @@ const LEVELS_CONFIG = [
     id: 'midnight-palace',
     index: 7,
     name: 'Midnight Ice Palace',
-    nameZh: '午夜冰宫',
+    shortName: 'Ice Palace',
     mechanicTag: 'ULTRA-FAST FINALS GLASS ICE',
-    mechanicZh: '极低摩擦镜面决赛冰场，微小力度差即可决定入洞或过洞',
+    mechanic: 'Mirror ice has very little drag. A light touch wins here.',
     skipIndex: 4,
     palette: {
       skyTop: 0x0a1322,
@@ -672,9 +630,6 @@ const LEVELS_CONFIG = [
   },
 ];
 
-/**
- * 12 队锦标赛签表配置（4 队种子轮空直通 8 强，8 队首轮捉对厮杀）
- */
 const TOURNAMENT_TEAMS = [
   { id: 'player', name: 'Blue Hearth (You)', short: 'YOU', seed: 1, isPlayer: true, skipIndex: 2, levelIndex: 0 },
   { id: 'astrid-vc', name: 'Midnight Glaze', short: 'GLZ', seed: 2, isPlayer: false, skipIndex: 4, levelIndex: 7 },
@@ -690,9 +645,6 @@ const TOURNAMENT_TEAMS = [
   { id: 'drift-vl', name: 'Snowdrift Vale', short: 'DRF', seed: 12, isPlayer: false, skipIndex: 2, levelIndex: 3 },
 ];
 
-/**
- * 性能预算上限（用于资产实例化、阴影图与验收监控）
- */
 const PERF_BUDGET = {
   shadowMapSize: 1024,
   maxPixelRatio: 2.0,
@@ -701,9 +653,6 @@ const PERF_BUDGET = {
   maxTrianglesWarn: 160000,
 };
 
-/**
- * 统一挂载全局命名空间（同时支持 Node 单元测试直接引用与浏览器离线脚本运行）
- */
 const SNOW_CONFIG = {
   GAME_META,
   SHEET: SHEET_CONFIG,

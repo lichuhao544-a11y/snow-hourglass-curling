@@ -1,12 +1,4 @@
-/**
- * game/js/audio.js — 纯 WebAudio 程序化合成音效系统（零外部音频依赖）
- *
- * 系统清单：
- * - 入场木屋火炉噼啪氛围音，并在穿过玻璃瞬间通过低通滤波切换为沙漏玻璃内闷响
- * - 实时冰壶滑行冰面摩擦音（音量/滤波随速度连续调制）与刷冰沙沙高频摩擦音
- * - 花岗岩石壶碰撞、边界玻璃共鸣、高速过洞颠簸溅雪、入洞坠落钟鸣、翻转雪瀑倒灌与钟楼报时
- */
-
+// Local Web Audio effects. Unlock playback on the first player gesture.
 class SnowAudioSynth {
   constructor() {
     this.ctx = null;
@@ -22,7 +14,6 @@ class SnowAudioSynth {
     this.hearthTimer = 0;
   }
 
-  /** 在首次用户手势时解锁 AudioContext（遵守浏览器自动播放策略） */
   unlock() {
     if (this.muted) return;
     if (!this.ctx) {
@@ -55,7 +46,7 @@ class SnowAudioSynth {
     let last = 0;
     for (let i = 0; i < len; i++) {
       const white = Math.random() * 2 - 1;
-      // 略微偏向粉红噪声的温暖纹理
+
       last = (last + 0.08 * white) / 1.08;
       data[i] = white * 0.55 + last * 1.45;
     }
@@ -65,7 +56,6 @@ class SnowAudioSynth {
   initContinuousLoops() {
     const ctx = this.ctx;
 
-    // 1. 持续冰面滑行声
     const slideSrc = ctx.createBufferSource();
     slideSrc.buffer = this.noiseBuffer;
     slideSrc.loop = true;
@@ -81,7 +71,6 @@ class SnowAudioSynth {
     slideSrc.start();
     this.slideNode = slideSrc;
 
-    // 2. 持续刷冰沙沙声
     const sweepSrc = ctx.createBufferSource();
     sweepSrc.buffer = this.noiseBuffer;
     sweepSrc.loop = true;
@@ -95,7 +84,6 @@ class SnowAudioSynth {
     this.sweepGain.connect(this.masterGain);
     sweepSrc.start();
 
-    // 3. 入场壁炉暖风/火光底噪
     const hearthSrc = ctx.createBufferSource();
     hearthSrc.buffer = this.noiseBuffer;
     hearthSrc.loop = true;
@@ -110,22 +98,18 @@ class SnowAudioSynth {
     hearthSrc.start();
   }
 
-  /** 每帧更新滑行、刷冰和入场壁炉声场 */
   updateContinuous(dt, state) {
     if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
 
-    // 滑行摩擦音随最高活动壶速连续响应
     const speedNorm = Math.min(1, (state.maxStoneSpeed || 0) / 8.5);
     const targetSlideVol = speedNorm > 0.03 ? 0.03 + speedNorm * 0.20 : 0;
     this.slideGain.gain.setTargetAtTime(targetSlideVol, now, 0.06);
     this.slideFilter.frequency.setTargetAtTime(340 + speedNorm * 950, now, 0.08);
 
-    // 刷冰高频刷擦脉冲
     const sweepVol = state.sweeping ? 0.14 + Math.abs(Math.sin(now * 26)) * 0.10 : 0;
     this.sweepGain.gain.setTargetAtTime(sweepVol, now, 0.03);
 
-    // 入场动画壁炉声：进入玻璃内后低通滤波变为温暖闷响
     const hearthLevel = state.inIntro ? (state.insideGlass ? 0.07 : 0.16) : 0.03;
     const hearthCutoff = state.insideGlass ? 210 : 520;
     this.hearthGain.gain.setTargetAtTime(hearthLevel, now, 0.18);
@@ -140,7 +124,6 @@ class SnowAudioSynth {
     }
   }
 
-  /** 木屋壁炉细微柴火噼啪 */
   playFireCrackle() {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
@@ -160,7 +143,6 @@ class SnowAudioSynth {
     src.start(now, Math.random() * 1.2, 0.05);
   }
 
-  /** 穿过沙漏玻璃瞬间：空灵柔和共鸣 + 闷响切入 */
   playGlassPass() {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
@@ -178,7 +160,6 @@ class SnowAudioSynth {
     osc.stop(now + 0.75);
   }
 
-  /** 花岗岩冰壶碰撞 */
   playStoneHit(intensity = 0.7) {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
@@ -199,7 +180,6 @@ class SnowAudioSynth {
     osc.start(now);
     osc.stop(now + 0.16);
 
-    // 矿石清脆谐波
     const ring = this.ctx.createOscillator();
     ring.type = 'sine';
     ring.frequency.setValueAtTime(2150 + amp * 420, now);
@@ -212,7 +192,6 @@ class SnowAudioSynth {
     ring.stop(now + 0.1);
   }
 
-  /** 冰壶撞击冰场边界触发沙漏玻璃轻震共鸣 */
   playWallGlassHit(intensity = 0.6) {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
@@ -232,7 +211,6 @@ class SnowAudioSynth {
     });
   }
 
-  /** 高速过洞擦边颠簸溅雪声 */
   playSkimHole() {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
@@ -251,7 +229,6 @@ class SnowAudioSynth {
     src.start(now, 0.1, 0.26);
   }
 
-  /** 精准入洞落入沙漏细颈：清脆双音和弦 + 低沉落雪声 */
   playSink() {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
@@ -272,7 +249,6 @@ class SnowAudioSynth {
     });
   }
 
-  /** 沙漏翻转雪流倒灌声 */
   playHourglassFlip() {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
@@ -294,7 +270,6 @@ class SnowAudioSynth {
     src.start(now, 0, 2.15);
   }
 
-  /** 老城钟楼报时铜钟 */
   playClockChime() {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;

@@ -28,7 +28,7 @@ body,button,input,select{font-variant-numeric:tabular-nums}
 .venue-readout{left:18px}.snow-clock{right:18px}
 #hud-level-name{font:600 13px var(--font-serif)}
 #hud-level-tag,#hud-rule-pill,#snow-status{font-size:9px;line-height:1.55;letter-spacing:.065em;color:var(--brass)}
-#hud-level-tag{display:none}#hud-rule-pill{display:block;margin-top:3px}
+#hud-level-tag{font-size:11px;letter-spacing:.02em;color:#c5dfee;margin-top:3px}#hud-level-tag:empty{display:none}#hud-rule-pill{display:block;margin-top:3px}
 .clock-head{display:flex;align-items:center;justify-content:space-between;font-size:10px;letter-spacing:.075em}
 #snow-pct{font-size:15px}.snow-bar-track{height:4px;margin:4px 0;background:#53636a}
 #snow-bar-fill{background:var(--frost)}#snow-bar-fill.low{background:var(--red-team)}
@@ -69,7 +69,7 @@ body,button,input,select{font-variant-numeric:tabular-nums}
 .settle-head:before{content:"✦";display:grid;place-items:center;width:42px;height:42px;border:3px double #6d4926;border-radius:50%;margin:0 auto 12px;font-size:28px;color:#815527;background:radial-gradient(ellipse at 30% 25%,#ffecbc,#c49951 70%);outline:2px solid var(--brass)}
 #modal-bracket .modal-panel{background:linear-gradient(125deg,#243e47,#142930)}
 #modal-bracket h3{border-bottom:3px double var(--brass);padding-bottom:15px}
-#bracket-content:before{content:"✦   F R O S T W O O D    /    C U P   ✦";display:block;text-align:center;color:var(--ivory);font:22px Georgia,serif;letter-spacing:.14em;margin:8px 0 18px}
+#bracket-content:before{content:"✦   S N O W G L A S S    /    C U P   ✦";display:block;text-align:center;color:var(--ivory);font:22px Georgia,serif;letter-spacing:.14em;margin:8px 0 18px}
 @media(max-width:1080px){
  #control-bar{width:min(718px,96vw)} .icon-toolbar{bottom:auto;top:160px;right:18px}
  .shot-line>b{display:none}.club-side,.venue-readout,.snow-clock{zoom:.86}.venue-readout,.snow-clock{top:91px}

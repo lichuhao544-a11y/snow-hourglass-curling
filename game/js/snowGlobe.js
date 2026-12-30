@@ -4,7 +4,7 @@
   'use strict';
   const {parts,paint,repeat,move,seeded,color,cedarAtlas}=art.workshops;
   const H=config.HOURGLASS, S=config.SHEET, PI=Math.PI;
-  const floor=H.lowerFloorY, top=H.upperDomeTopY, neck=H.neckY, R=H.baseRadius;
+  const floor=H.lowerFloorY, top=H.upperDomeTopY, neck=H.neckY, R=H.baseRadius*1.155;
   const lathe=(pairs,n=64)=>new T.LatheGeometry(pairs.map(([r,y])=>new T.Vector2(r,y)),n);
   function place(parent,name,geo,mat,x=0,y=0,z=0){
     const mesh=new T.Mesh(geo,mat);
@@ -20,8 +20,8 @@
 
   function cabinet(root){
     const grain=cedarAtlas();
-    const walnut=new T.MeshPhongMaterial({color:color(0x814024),map:grain,shininess:28,specular:0x362721});
-    const gilding=new T.MeshPhongMaterial({color:color(0xc18136),specular:0xf9ba58,shininess:48});
+    const walnut=new T.MeshPhongMaterial({color:color(0x65361e),map:grain,shininess:28,specular:0x362721});
+    const gilding=new T.MeshPhongMaterial({color:color(0xd49e54),specular:0xf9ba58,shininess:48});
     const bottom=lathe([[0,-3.6],[R*.93,-3.6],[R,-3.43],[R*1.02,-3.06],[R*1.02,-2.95],
       [R*.992,-2.78],[R*.992,-.95],[R*1.034,-.62],[R*1.034,-.37],[R,-.09],[0,-.09]]);
     const crown=lathe([[0,-.08],[R,-.08],[R*1.017,.19],[R*1.017,.49],[R*.98,.78],[R*.98,1.32],
@@ -31,12 +31,12 @@
       for(let i=0;i<uv.count;i++)uv.setXY(i,.018+uv.getX(i)*.45,uv.getY(i));
       place(root,'Turned walnut',g,walnut,0,h);
     }
-    const bands=new T.TorusGeometry(R,.113,6,64).rotateX(PI/2);
+    const bands=new T.TorusGeometry(R,.113,4,64).rotateX(PI/2);
     repeat(root,'Brass moulding',bands,gilding,[[floor-2.86,1],[floor-.7,1.02],[floor-.25,1.024],[top+.17,1.018],[top+1.406,1]].map(([y,s])=>move(0,y,0,0,s)));
     const locations=[];
     for(let i=0;i<H.pillarCount;i++){
-      const a=PI*.25+i*2*PI/H.pillarCount;
-      locations.push(move(Math.sin(a)*H.pillarRadius,0,Math.cos(a)*H.pillarRadius,a));
+      const a=PI*.25+i*2*PI/H.pillarCount+(i%2===0?.284:-.284);
+      locations.push(move(Math.sin(a)*(R-.97),0,Math.cos(a)*(R-.97),a));
     }
     const spindles=[], collars=parts();
     const profile=[[1.1,0],[1.24,.34],[1.24,.57],[.91,.82],[.94,1.21],[.62,1.55],[.67,2.13],[.97,2.47],[.72,2.82],[.51,3.3]];
@@ -46,7 +46,7 @@
       spindles.push([r,neck+y]);
     }
     spindles.push(...profile.slice().reverse().map(([r,y])=>[r,top-y]));
-    const baluster=lathe(spindles,16);
+    const baluster=lathe(spindles,16).scale(.875,1,.875);
     repeat(root,'Spindles',baluster,walnut,locations);
     for(const [radius,y] of [[1.18,floor+.71],[.965,floor+2.48],[.842,neck-2.68],[1.13,neck-.95],
       [1.13,neck+.95],[.842,neck+2.68],[.965,top-2.48],[1.18,top-.71]]){
@@ -56,13 +56,39 @@
       const a=j*PI/4;
       collars.add(new T.OctahedronGeometry(.29).scale(.66,2.36,.69).translate(0,neck,1.037).rotateY(a),0xe6b578);
     }
-    repeat(root,'Carved spindle collars',collars.build(),new T.MeshPhongMaterial({vertexColors:true,specular:0x886643}),locations);
+    for(const sign of [-1,1])for(let i=0;i<8;i++){
+      const a=i*PI/4;
+      const detail=new T.OctahedronGeometry(.25).scale(.57,2.44,.65)
+        .translate(0,neck+sign*1.883,.876).rotateY(a);
+      collars.add(detail,0xbd803a);
+    }
+    repeat(root,'Carved spindle collars',collars.build().scale(.875,1,.875),new T.MeshPhongMaterial({vertexColors:true,specular:0x886643}),locations);
     const lozenges=[];
     for(let j=0;j<96;j++){
       const a=j*PI/48;
       lozenges.push(move(Math.sin(a)*R*.985,top+1.071,Math.cos(a)*R*.985,a,.263,PI/4));
     }
     repeat(root,'Crown inlay',new T.BoxGeometry(1,1,.35),gilding,lozenges);
+    // Guilloché loops and a compass rose inlaid into the wooden lid.
+    const filigree=parts(),gilt=0xe5b269;
+    for(const r of [.236,.685,.742,.818]){
+      filigree.add(new T.TorusGeometry(R*r,.055,3,64).rotateX(PI/2).translate(0,top+2.221,0),gilt);
+    }
+    for(let i=0;i<32;i++){
+      const a=PI*i/16;
+      filigree.add(new T.OctahedronGeometry(1).scale(i%2?.25:.64,.089,i%2?3.44:5.64)
+        .translate(0,top+2.213,R*.36).rotateY(a),i%2?0xab7637:gilt);
+      filigree.add(new T.BoxGeometry(.135,.067,.905).translate(0,top+2.223,R*.782).rotateY(a),gilt);
+    }
+    for(let i=0;i<72;i++){
+      const a=i*PI/36;
+      filigree.add(new T.TorusGeometry(.608,.063,3,9).scale(1.54,.82,1)
+        .translate(0,0,R*.996).rotateY(a).translate(0,floor-1.825,0),gilt);
+      filigree.add(new T.OctahedronGeometry(.239).scale(.81,1.63,.66)
+        .translate(0,floor-1.825,R*.996).rotateY(a),gilt);
+    }
+    place(root,'Engraved brass • solstice',filigree.build(),
+      new T.MeshPhongMaterial({vertexColors:true,shininess:28,specular:0xe1bc72,emissive:0x2d1908}));
   }
 
   function crystal(root){
@@ -70,11 +96,10 @@
     for(let j=0;j<=48;j++){
       const t=(j-18)/(j<18?18:30),a=Math.abs(t);
       const y=neck+a*((t<0?floor:top)-neck);
-      const max=t<0?H.bulbRadius*.826:H.pillarRadius-.56;
-      const slope=t<0?.79:.35;
+      const max=H.bulbRadius*(t<0?.954:1);
+      const slope=t<0?.768:.431;
       const u=Math.min(1,a/slope);
-      // Gently curved waist with continuous tangents into both shoulders.
-      const s=a<slope?u*u*(3-2*u):1-(t<0?.124:.449)*((a-slope)/(1-slope))**2;
+      const s=a<slope?Math.sin(u*PI/2)**1.94:Math.sqrt(1-(t<0?.219:.584)*((a-slope)/(1-slope))**2);
       profile.push([H.neckRadius+(max-H.neckRadius)*s,y]);
     }
     const geo=lathe(profile,56);
@@ -96,15 +121,15 @@
     const moundShape=[];
     for(let i=0;i<=16;i++){
       const u=1-i/16;
-      moundShape.push([R*.755*u,5.8-9.72*Math.pow(u,.8)]);
+      moundShape.push([R*.743*u,5.8-9.72*Math.pow(u,.8)]);
     }
     const moundGeo=lathe(moundShape,48);
     const p=moundGeo.attributes.position;
     for(let j=0;j<p.count;j++)p.setY(j,p.getY(j)+.25*Math.sin(p.getX(j)*1.31)*Math.cos(p.getZ(j)*.8));
     moundGeo.computeVertexNormals();
     const mound=place(root,'Lower snowdrift',moundGeo,new T.MeshLambertMaterial({color:0xadc4de,map:createProceduralTexture('snow',76)}));
-    mound.userData.surface=(x,z)=>5.8-9.72*Math.pow(Math.hypot(x,z)/(R*.755),.8)+.25*Math.sin(x*1.31)*Math.cos(z*.8);
-    const plate=place(root,'Basin',new T.CylinderGeometry(R*.727,R*.735,.53,56),new T.MeshPhongMaterial({color:0x485967}),0,floor+.162);
+    mound.userData.surface=(x,z)=>5.8-9.72*Math.pow(Math.hypot(x,z)/(R*.743),.8)+.25*Math.sin(x*1.31)*Math.cos(z*.8);
+    const plate=place(root,'Basin',new T.CylinderGeometry(R*.728,R*.739,.53,56),new T.MeshPhongMaterial({color:0x485967}),0,floor+.162);
     plate.receiveShadow=true;
     function animate(t,flipping){
       const phase=(flipping?-1:1)*t*7;
@@ -123,16 +148,35 @@
     // Hide exterior ornament batches below the crown in playing views.
     const frame=new T.Group();frame.name='Frame';root.add(frame);
     cabinet(frame);
+    const setting=parts();
+    setting.beam(0,0,0,15.46,4.22,.38,0xb98843,0,0,false);
+    setting.beam(0,0,-.63,15.88,4.39,1.24,0x392016);
+    for(const x of [-7.59,7.59])for(const y of [-1.97,1.97])setting.round(x,y,.224,.114,.12,0xffdb94,PI/2);
+    const escutcheon=place(frame,'Brass score surround',setting.build(),new T.MeshPhongMaterial({vertexColors:true,specular:0xe9be85}),
+      0,H.plaqueY+.96,R*1.094-.255);
+    escutcheon.rotation.x=-.49;
     const refs=crystal(root);
     const plaqueRig=createPlaqueCanvasRig(config);
     const plaque=new T.MeshBasicMaterial({map:plaqueRig.texture,toneMapped:false});
-    const front=place(root,'Score • cabinet',new T.PlaneGeometry(15.5,3.875),plaque,0,H.plaqueY,R*1.045);
-    front.rotation.x=-.384;
+    const front=place(root,'Score • cabinet',new T.PlaneGeometry(14.96,3.74),plaque,0,H.plaqueY+1.09,R*1.094);
+    front.rotation.x=-.49;
     const inner=place(root,'Score • lake',new T.PlaneGeometry(8.6,2.15),plaque,0,1.79,-H.villageRadius*.865);
     const posts=parts();
     for(const x of [-3.68,3.68])posts.beam(x,.85,inner.position.z-.16,.26,1.78,.32,0x59321f);
     posts.beam(0,1.79,inner.position.z-.153,8.88,2.39,.265,0x6c4124);
-    place(root,'Score • supports',posts.build(),new T.MeshLambertMaterial({vertexColors:true}));
+    const supports=place(root,'Score • supports',posts.build(),new T.MeshLambertMaterial({vertexColors:true}));
+    // Move the board above the train's loading gauge and extend just the posts.
+    const supportGeo=supports.geometry.attributes.position, rest=supportGeo.array.slice();
+    function setVenue(lv){
+      const rise=lv.props.hasTrain?2.06:0;
+      inner.position.y=1.79+rise;
+      for(let i=0;i<supportGeo.count;i++){
+        const y=rest[3*i+1];
+        supportGeo.setY(i,y+(y>0?rise:0));
+      }
+      supportGeo.needsUpdate=true;
+      supports.geometry.computeBoundingSphere();
+    }
     const shadow=paint(256,256,ctx=>{
       ctx.filter='blur(12px)';ctx.fillStyle='#080409';
       ctx.beginPath();ctx.ellipse(189,113,63,76,-.53,0,PI*2);ctx.fill();
@@ -145,7 +189,7 @@
     const handShadowMat=new T.MeshBasicMaterial({map:shadow,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
     const handShadow=place(root,'Turning hand',new T.PlaneGeometry(42,42),handShadowMat,11,neck,R*1.12);
     handShadow.renderOrder=12;
-    root.userData={...refs,plaqueRig,handShadow,handShadowMat,view(inside,flip){
+    root.userData={...refs,plaqueRig,handShadow,handShadowMat,setVenue,view(inside,flip){
       frame.visible=front.visible=refs.glassMesh.visible=!inside;
       handShadow.visible=flip;
     }};
@@ -187,6 +231,13 @@
   function buildCabinInterior(scene){
     const root=new T.Group();root.name='Hearth | winter study';
     const room=parts(), gold=parts(), masonry=parts(), rand=seeded(6438);
+    const ambientOcclusion=paint(192,192,c=>{
+      const g=c.createRadialGradient(96,96,45,96,96,96);
+      g.addColorStop(0,'#0a0604ff');g.addColorStop(.547,'#0a0604c8');g.addColorStop(1,'#0a060400');
+      c.fillStyle=g;c.fillRect(0,0,192,192);
+    });
+    place(root,'Table • contact shadow',new T.PlaneGeometry(R*2.75,R*2.75).rotateX(-PI/2),
+      new T.MeshBasicMaterial({map:ambientOcclusion,transparent:true,depthWrite:false}),0,floor-3.582,0);
     const y=floor-3.6, wood=0x543323, dark=0x2b1a18, brass=0xb57731;
     const atlas=cedarAtlas();
     const wall=-65, fx=-44, fz=-42;

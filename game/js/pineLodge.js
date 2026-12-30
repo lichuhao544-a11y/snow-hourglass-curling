@@ -300,7 +300,7 @@
     body.round(0,1.432,0,.078,.097,0xf3ecdc);
     for(let i=0;i<level.props.spectatorCount;i++){
       const side=i%2===0?1:-1;
-      mats.push(move(side*(S.halfWidth+1.39+r()*.29),.125,[-6.88,-5.99,-1.48,-.59,7.53][i>>1]+r()*.34,
+      mats.push(move(side*(S.halfWidth+1.39+r()*.29),.125,[-6.88,-5.99,-1.48,-.59,7.53,-8.12,5.58,6.39,-2.55][i>>1]+r()*.34,
         -side*PI/2+r()*.4,.72+r()*.37));
     }
     const faces=repeat(root,'Onlookers • mittens and scarves',body.build(),materials.solid,mats);
@@ -445,9 +445,10 @@
   }
 
   function buildVillage(scene,levelConfig) {
-    if(lodges.has(scene))return lodges.get(scene);
+    const first=levelConfig.index===0;
+    if(lodges.get(scene)?.userData.levelId===levelConfig.id)return lodges.get(scene);
     const root=new T.Group(), r=seeded(5517), animations=[];
-    root.name='Pine Lodge | lakeside hamlet';
+    root.name=levelConfig.name;
     root.position.y=H.upperDeckY;
     const atlas=cedarAtlas();
     const solid=new T.MeshLambertMaterial({map:atlas,vertexColors:true});
@@ -461,9 +462,10 @@
       drift:new T.MeshLambertMaterial({color:color(0x98b1cd)})
     };
     const R=H.villageRadius;
-    const sites=[[-.512,-.489,.683,.907],[.495,-.513,-.812,.86],[-.668,.114,1.279,1],[.684,.189,-1.675,.866]]
+    let sites=[[-.512,-.489,.683,.907],[.495,-.513,-.812,.86],[-.668,.114,1.279,1],[.684,.189,-1.675,.866]]
       .slice(0,levelConfig.props.cabinCount).map(([x,z,angle,k])=>move(x*R,.079,z*R,angle,k));
     const trees=[], lamps=[];
+    if(first){
     for(const side of [-1,1]){
       for(const [u,w,size] of [[.357,-.827,.72],[.462,-.777,.601],[.55,-.708,.791],[.693,-.637,.613],
         [.784,-.456,.816],[.795,-.342,.801],[.863,-.232,1.05],[.694,-.192,.69],[.901,.022,.88],
@@ -479,6 +481,9 @@
     }
     trees.length=Math.min(trees.length,levelConfig.props.firCount);
     lamps.length=Math.min(lamps.length,levelConfig.props.lanternCount);
+    }else{
+      sites=art.workshops.layout(levelConfig,trees,lamps);
+    }
     const frost=frozenLake(root,levelConfig,materials);
     buildLodges(root,sites,materials);
     const roofSnow=root.getObjectByName('Lodges • snow'),shore=root.getObjectByName('Lakeshore • powder');
@@ -487,16 +492,19 @@
     furnishings(root,sites,materials,r);
     spectators(root,levelConfig,materials,animations);
     ambience(root,sites,trees,lamps,animations);
+    const landmark=first?null:art.workshops.landmarks(root,levelConfig,materials,animations);
     const row=art.workshops.lanternRow(levelConfig.palette,lamps);
     root.add(row);
     let previous=-1;
-    root.userData={animators:animations,setSnow(t){
+    root.userData={...root.userData,levelId:levelConfig.id,animators:animations,setSnow(t){
       if(previous===t)return;
       previous=t;
       art.setSnowThickness(row,t);
+      landmark?.snow(t);
       frost.material.opacity=t*.216;
       frost.visible=t>0;
       materials.drift.color.copy(color(0x617fa1)).lerp(color(0x99aec9),t);
+      if(!first)materials.drift.color.multiply(landmark.tint);
       materials.powder.color.setScalar(.725+.275*t);
       roofSnow.visible=t>0;
       roofSnow.position.y=-.143*(1-t);
@@ -510,6 +518,6 @@
 
   Object.assign(art.workshops,{parts,paint,repeat,move,seeded,color,cedarAtlas});
   const lodges=new WeakMap();
-  art.supportsLevel=level=>level.id===config.LEVELS[0].id;
+  art.supportsLevel=level=>config.LEVELS.some(lv=>lv.id===level.id);
   art.buildVillage=buildVillage;
 })(THREE,window.SnowHourglassAssets,window.SNOW_CONFIG);

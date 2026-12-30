@@ -1,14 +1,4 @@
-/**
- * game/js/ui.js — 克制微缩风格 HUD、设置弹窗（双规则/选关/AI）、结算战报与 12 队锦标赛签表
- *
- * 系统清单：
- * - 顶部精炼角落 HUD：显示 End、Hammer、蓝红比分、剩余壶指示、沙漏雪层厚度与 LAST PAIR 预警
- * - 底部紧凑投壶控制条：6 种 Shot 瞄准辅助预设、角度/力度/旋转细控、发射与滑行期刷冰交互
- * - 设置与选关浮层：实时切换 points / suddenSink 双规则、8 关直达、5 档 AI Skip、静音与性能实测读数
- * - 结算战报面板：入洞 3 分锁定 + 内圈 2 分 + 外圈 1 分明细、投壶次数对齐核对、翻转沙漏进下一关按钮
- * - 12 队锦标赛 Bracket 面板：4 种子轮空 + 8 队首轮 → 8 强 → 半决赛 → 冰宫决赛可视化签表
- */
-
+// All display values come from the current end, including the projected score.
 class HourglassHudController {
   constructor(config, callbacks) {
     this.config = config;
@@ -22,7 +12,6 @@ class HourglassHudController {
       glassFlash: document.getElementById('glass-flash'),
       skipIntroBtn: document.getElementById('btn-skip-intro'),
 
-      // 顶部记分牌与沙漏时钟
       levelName: document.getElementById('hud-level-name'),
       levelTag: document.getElementById('hud-level-tag'),
       endBadge: document.getElementById('hud-end-badge'),
@@ -40,13 +29,11 @@ class HourglassHudController {
       lastPairFlag: document.getElementById('last-pair-flag'),
       perfMini: document.getElementById('perf-mini'),
 
-      // 顶部功能按钮
       btnView: document.getElementById('btn-view'),
       btnBracket: document.getElementById('btn-bracket'),
       btnSettings: document.getElementById('btn-settings'),
       btnMute: document.getElementById('btn-mute'),
 
-      // 底部操控栏
       controlBar: document.getElementById('control-bar'),
       presetRow: document.getElementById('preset-row'),
       sliderAngle: document.getElementById('slider-angle'),
@@ -59,10 +46,8 @@ class HourglassHudController {
       sweepBarWrap: document.getElementById('sweep-energy-wrap'),
       sweepBarFill: document.getElementById('sweep-energy-fill'),
 
-      // 事件提示 Toast
       toast: document.getElementById('event-toast'),
 
-      // 弹窗：设置、结算、锦标赛
       modalSettings: document.getElementById('modal-settings'),
       modalSettle: document.getElementById('modal-settle'),
       modalBracket: document.getElementById('modal-bracket'),
@@ -87,7 +72,7 @@ class HourglassHudController {
       btn.type = 'button';
       btn.className = 'preset-btn';
       btn.dataset.presetId = p.id;
-      btn.title = `${p.labelZh}：${p.desc}`;
+      btn.title = p.desc;
       btn.innerHTML = `<span class="k">${p.hotkey}</span><span class="n">${p.name}</span>`;
       btn.addEventListener('click', () => {
         if (this.callbacks.onSelectPreset) this.callbacks.onSelectPreset(p.id);
@@ -99,12 +84,12 @@ class HourglassHudController {
   populateSettingsOptions() {
     if (this.el.selectLevel) {
       this.el.selectLevel.innerHTML = this.config.LEVELS.map(
-        (lv) => `<option value="${lv.index}">${lv.index + 1}. ${lv.nameZh} · ${lv.name} — ${lv.mechanicZh}</option>`,
+        (lv) => `<option value="${lv.index}">${lv.index + 1}. ${lv.name}</option>`,
       ).join('');
     }
     if (this.el.selectSkip) {
       this.el.selectSkip.innerHTML = this.config.AI_SKIPS.map(
-        (sk, idx) => `<option value="${idx}">Lv.${sk.tier} ${sk.titleZh} (${sk.name})</option>`,
+        (sk, idx) => `<option value="${idx}">Lv.${sk.tier} ${sk.title} (${sk.name})</option>`,
       ).join('');
     }
   }
@@ -132,7 +117,6 @@ class HourglassHudController {
       });
     }
 
-    // 角度 / 力度 / 旋转滑块
     if (this.el.sliderAngle) {
       this.el.sliderAngle.addEventListener('input', () => {
         if (this.callbacks.onSliderAim) {
@@ -155,7 +139,6 @@ class HourglassHudController {
       });
     }
 
-    // 主按钮：瞄准阶段点击投壶；滑行阶段按住刷冰
     if (this.el.btnPrimaryAction) {
       this.el.btnPrimaryAction.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
@@ -178,7 +161,6 @@ class HourglassHudController {
       });
     }
 
-    // 设置弹窗提交与关闭
     document.getElementById('hud-root').addEventListener('pointerup',ev=>{
       if(ev.target.matches('input[type=range]'))ev.target.blur();
     });
@@ -210,7 +192,6 @@ class HourglassHudController {
     }
   }
 
-  /** 控制入场动画期间的 UI 隐藏、穿玻璃白晕与引导字幕 */
   updateIntroVisuals(inIntro, stage, glassFogFlash) {
     if (this.el.glassFlash) {
       this.el.glassFlash.style.opacity = String(Math.max(0, Math.min(0.88, glassFogFlash || 0)));
@@ -219,22 +200,21 @@ class HourglassHudController {
       this.el.introOverlay.classList.toggle('hidden', !inIntro);
     }
     if (this.el.hudRoot) {
-      // 入场动画前 3 幕不出现任何游戏 UI；第 4 幕落位冰场时淡入
+
       const showHud = !inIntro || stage >= 4;
       this.el.hudRoot.classList.toggle('hud-hidden', !showHud);
     }
     if (inIntro && this.el.introCaption) {
       const captions = {
-        1: '壁炉火光摇曳 · 桌上的雪沙漏悄然苏醒',
-        2: '玻璃球内藏着一座雪村冰湖',
-        3: '穿过玻璃 · 落入微缩雪境',
-        4: '欢迎来到雪沙漏冰壶场',
+        1: 'Snow falls beyond the hearth.',
+        2: 'Inside the glass, a village waits.',
+        3: 'Follow the snow to the ice.',
+        4: 'You play blue. Aim for the center.',
       };
       this.el.introCaption.textContent = captions[stage] || '';
     }
   }
 
-  /** 同步顶栏与底栏实时游戏状态 */
   renderHudState(state) {
     // Keep DOM work proportional to displayed changes.
     const key=[state.levelIndex,state.currentEnd,state.totalEnds,state.hammer,state.ruleMode,
@@ -245,8 +225,11 @@ class HourglassHudController {
     if(this.lastHudKey===key)return;
     this.lastHudKey=key;
     const lv = this.config.LEVELS[state.levelIndex] || this.config.LEVELS[0];
-    if (this.el.levelName) this.el.levelName.textContent = `${lv.index + 1}/8　${lv.nameZh}`;
-    if (this.el.levelTag) this.el.levelTag.textContent = lv.mechanicTag;
+    if (this.el.levelName) this.el.levelName.textContent = `${lv.index + 1}/8 ${lv.shortName}`;
+    if(this.el.levelTag){
+      const hints=['','Blue patches run fast','Deep drifts, fast center','Wind → Aim a little left','Fast left, slow right',`Curl +${Math.round((lv.physics.curlScale-1)*100)}%`,`Gold ring · Snow loss ×${lv.physics.chimeDrainMult}`,'Fast ice · Use less power'];
+      this.el.levelTag.textContent=hints[lv.index];
+    }
     if (this.el.endBadge) this.el.endBadge.textContent = `END ${String(state.currentEnd).padStart(2,"0")} / ${String(state.totalEnds).padStart(2,"0")}`;
 
     if (this.el.hammerBadge) {
@@ -265,7 +248,6 @@ class HourglassHudController {
     this.renderStoneDots(this.el.stonesBlue, state.stonesLeftBlue, 'blue');
     this.renderStoneDots(this.el.stonesRed, state.stonesLeftRed, 'red');
 
-    // 雪层厚度时钟（仅在滑行/投壶消耗，数值直观）
     const pct = Math.max(0, Math.min(100, Math.round((state.snowLevel ?? 1) * 100)));
     if (this.el.snowFill) {
       this.el.snowFill.style.width = `${pct}%`;
@@ -275,37 +257,35 @@ class HourglassHudController {
     if (this.el.snowPct) this.el.snowPct.textContent = `${pct}%`;
     if (this.el.snowStatus) {
       if (state.lastPairActive) {
-        this.el.snowStatus.textContent = 'LAST PAIR · 补齐投壶次数';
+        this.el.snowStatus.textContent = 'LAST PAIR · FINAL THROW';
       } else if (state.chimeSurge) {
-        this.el.snowStatus.textContent = 'CHIME SURGE · 雪流加速';
+        this.el.snowStatus.textContent = 'CHIME · FASTER SNOW LOSS';
       } else if (pct <= 35) {
-        this.el.snowStatus.textContent = 'ICE GETTING FASTER · 冰速上升';
+        this.el.snowStatus.textContent = 'FAST ICE · LOW SNOW';
       } else {
-        this.el.snowStatus.textContent = 'ICE GETTING FASTER · 雪薄冰快';
+        this.el.snowStatus.textContent = pct>75 ? 'FRESH SNOW · SLOW ICE' : 'ICE GETTING FASTER';
       }
     }
     if (this.el.lastPairFlag) {
       this.el.lastPairFlag.classList.toggle('hidden', !state.lastPairActive);
     }
 
-    // 回合横幅提示
     if (this.el.turnBanner) {
       let text = '';
       if (state.inTiebreaker) {
-        text = `加赛第 ${state.tiebreakerRound} 轮 · ${state.currentTurn === 'player' ? '蓝队一壶决胜' : '红队一壶决胜'}`;
+        text = `Tiebreak ${state.tiebreakerRound} · ${state.currentTurn === 'player' ? 'Blue to throw' : 'Red to throw'}`;
       } else if (state.phase === 'player-aim') {
-        text = 'A/D 瞄准　W/S 力度　Q/E 旋转　SPACE 投壶';
+        text = 'A/D Aim   ·   W/S Power   ·   Q/E Curl   ·   Space Launch';
       } else if (state.phase === 'sliding-player') {
-        text = 'SPACE  SWEEP　·　按住空格或鼠标左键刷冰';
+        text = 'Hold Space or left mouse to sweep';
       } else if (state.phase === 'ai-think' || state.phase === 'sliding-ai') {
-        text = `红队 (${state.aiSkipName}) ${state.lastAiTactic ? `· ${state.lastAiTactic.toUpperCase()}` : '思考路线中...'}`;
+        text = `Red (${state.aiSkipName}) ${state.phase==='sliding-ai' && state.lastAiTactic ? `· ${state.lastAiTactic.toUpperCase()}` : 'is lining up a shot'}`;
       } else if (state.phase === 'flip') {
-        text = '翻转沙漏 · 进入下一关雪境...';
+        text = 'Turning the hourglass…';
       }
       this.el.turnBanner.textContent = text;
     }
 
-    // 底部操控栏显隐与按钮态
     if (this.el.controlBar) {
       const showBar = !state.hideControls && (state.phase === 'player-aim' || state.phase === 'sliding-player');
       this.el.controlBar.classList.toggle('hidden', !showBar);
@@ -314,11 +294,11 @@ class HourglassHudController {
     if (this.el.btnPrimaryAction) {
       if (state.phase === 'sliding-player') {
         this.el.btnPrimaryAction.dataset.mode = 'sweep';
-        this.el.btnPrimaryAction.textContent = state.sweeping ? 'SWEEPING · 刷冰中!' : 'HOLD TO SWEEP · 按住刷冰';
+        this.el.btnPrimaryAction.textContent = state.sweeping ? 'SWEEPING' : 'HOLD TO SWEEP';
         this.el.btnPrimaryAction.className = `primary-btn sweep ${state.sweeping ? 'active' : ''}`;
       } else {
         this.el.btnPrimaryAction.dataset.mode = 'launch';
-        this.el.btnPrimaryAction.textContent = 'LAUNCH · 投壶';
+        this.el.btnPrimaryAction.textContent = 'LAUNCH';
         this.el.btnPrimaryAction.className = 'primary-btn launch';
       }
     }
@@ -330,7 +310,7 @@ class HourglassHudController {
     }
 
     if (this.el.btnMute) {
-      this.el.btnMute.textContent = state.muted ? '已静音 M' : '音效 M';
+      this.el.btnMute.textContent = state.muted ? 'Muted M' : 'Sound M';
     }
   }
 
@@ -345,7 +325,6 @@ class HourglassHudController {
     container.innerHTML = html;
   }
 
-  /** 同步瞄准滑块与当前高亮预设按钮 */
   syncAimControls(aim) {
     if (this.el.sliderAngle) this.el.sliderAngle.value = String(aim.angle);
     if (this.el.sliderSpeed) this.el.sliderSpeed.value = String(aim.speed);
@@ -359,7 +338,7 @@ class HourglassHudController {
       this.el.valSpeed.textContent = `${aim.speed.toFixed(2)} m/s`;
     }
     if (this.el.valSpin) {
-      const dir = aim.spin > 0.05 ? '右旋 ↻' : aim.spin < -0.05 ? '左旋 ↺' : '直推';
+      const dir = aim.spin > 0.05 ? 'Right ↻' : aim.spin < -0.05 ? 'Left ↺' : 'Straight';
       this.el.valSpin.textContent = `${dir} ${Math.abs(Math.round(aim.spin * 100))}%`;
     }
 
@@ -369,16 +348,14 @@ class HourglassHudController {
     }
   }
 
-  /** 更新性能实测小字（FPS / draw calls / 三角面 / 资产来源） */
   updatePerfStats(stats) {
     const line = `${stats.fps} FPS · ${stats.calls} draws · ${(stats.triangles / 1000).toFixed(1)}k tris`;
     if (this.el.perfMini) this.el.perfMini.textContent = line;
     if (this.el.settingsPerfDetail) {
-      this.el.settingsPerfDetail.textContent = `${line} · ${stats.usingCodex ? '松林木屋' : '通用场景'}`;
+      this.el.settingsPerfDetail.textContent = `${line} · Snowglass Tour`;
     }
   }
 
-  /** 弹出短暂关键事件提示 */
   showToast(text, tone = 'info', duration = 2.4) {
     if (!this.el.toast) return;
     this.el.toast.textContent = text;
@@ -395,51 +372,51 @@ class HourglassHudController {
     }
   }
 
-  /** 渲染 End 结算或整场完赛战报弹窗 */
   showSettlementModal(summary, matchComplete, matchWinner, nextLevelName) {
     if (!this.el.modalSettle || !this.el.settleContent) return;
     const bp = summary.breakdown.player;
     const ba = summary.breakdown.ai;
-    const winLabel = summary.winner === 'player' ? '蓝队胜出本局' : '红队胜出本局';
+    const winLabel = summary.winner === 'player' ? 'BLUE WINS THE END' : 'RED WINS THE END';
     const reasonMap = {
-      'sudden-sink': '一球入洞制胜 (Sudden Sink)',
-      'snow-depleted-equalized': '雪层流干 · 双方补齐次数后结算',
-      'all-stones-played': '16 壶全部投完结算',
-      'tiebreaker-decided': `加赛第 ${summary.breakdown.tiebreakerWin?.round || 1} 轮一壶决胜`,
-      points: '常规积分结算',
+      'sudden-sink': 'Sudden Sink',
+      'snow-depleted-equalized': 'Snow depleted · Equal throws',
+      'all-stones-played': 'All 16 stones played',
+      'tiebreaker-decided': `Tiebreak ${summary.breakdown.tiebreakerWin?.round || 1} · Closest stone wins`,
+      points: 'Points',
     };
 
     const actionBtnLabel = matchComplete
-      ? '开始新比赛 · NEW MATCH'
-      : `翻转沙漏 → 进入下一关（${nextLevelName}）`;
+      ? 'NEW MATCH'
+      : `FLIP TO ${nextLevelName.toUpperCase()}`;
 
     this.el.settleContent.innerHTML = `
       <div class="settle-head">
-        <div class="settle-kicker">END ${summary.endNumber} SETTLEMENT · ${summary.ruleMode.toUpperCase()}</div>
-        <h2>${matchComplete ? (matchWinner === 'player' ? 'VICTORY · 蓝队整场胜出' : 'MATCH COMPLETE · 红队胜出') : `${summary.winner === 'player' ? 'BLUE WINS END' : 'RED WINS END'} · ${winLabel}`}</h2>
+        <div class="settle-kicker">END ${summary.endNumber} · ${summary.ruleMode==='suddenSink' ? 'SUDDEN SINK' : 'POINTS'}</div>
+        <h2>${matchComplete ? (matchWinner === 'player' ? 'VICTORY · BLUE WINS' : 'MATCH OVER · RED WINS') : winLabel}</h2>
         <div class="settle-sub">${reasonMap[summary.reason] || summary.reason} · Throws ${summary.throwsTaken.player} : ${summary.throwsTaken.ai}${summary.lastPairUsed ? ' · LAST PAIR EQUALIZED' : ''}</div>
       </div>
       <table class="settle-table">
         <thead>
-          <tr><th>Scoring Breakdown · 得分项</th><th class="blue">BLUE 蓝队</th><th class="red">RED 红队</th></tr>
+          <tr><th>Scoring</th><th class="blue">BLUE</th><th class="red">RED</th></tr>
         </thead>
         <tbody>
-          <tr><td>Sunk Through Neck · 入洞锁定 (3 pts)</td><td>${bp.sinkCount} · <strong>+${bp.sinkPts}</strong></td><td>${ba.sinkCount} · <strong>+${ba.sinkPts}</strong></td></tr>
-          <tr><td>Inner Ring · 内圈停留 (2 pts)</td><td>${bp.innerCount} · <strong>+${bp.innerPts}</strong></td><td>${ba.innerCount} · <strong>+${ba.innerPts}</strong></td></tr>
-          <tr><td>Outer Ring · 外圈停留 (1 pt)</td><td>${bp.outerCount} · <strong>+${bp.outerPts}</strong></td><td>${ba.outerCount} · <strong>+${ba.outerPts}</strong></td></tr>
-          <tr class="total-row"><td>End Total · 本局得分</td><td class="blue">${summary.awarded.player}</td><td class="red">${summary.awarded.ai}</td></tr>
-          <tr class="cum-row"><td>Match Score · 累计总分</td><td class="blue">${summary.cumulative.player}</td><td class="red">${summary.cumulative.ai}</td></tr>
+          <tr><td>Sink (3 pts)</td><td>${bp.sinkCount} · <strong>+${bp.sinkPts}</strong></td><td>${ba.sinkCount} · <strong>+${ba.sinkPts}</strong></td></tr>
+          <tr><td>Inner ring (2 pts)</td><td>${bp.innerCount} · <strong>+${bp.innerPts}</strong></td><td>${ba.innerCount} · <strong>+${ba.innerPts}</strong></td></tr>
+          <tr><td>Outer ring (1 pt)</td><td>${bp.outerCount} · <strong>+${bp.outerPts}</strong></td><td>${ba.outerCount} · <strong>+${ba.outerPts}</strong></td></tr>
+          ${summary.breakdown.tiebreakerWin ? '<tr><td>Tiebreak (1 pt)</td><td>'+(summary.winner==='player'?'+1':'—')+'</td><td>'+(summary.winner==='ai'?'+1':'—')+'</td></tr>' : ''}
+          <tr class="total-row"><td>End total</td><td class="blue">${summary.awarded.player}</td><td class="red">${summary.awarded.ai}</td></tr>
+          <tr class="cum-row"><td>Match score</td><td class="blue">${summary.cumulative.player}</td><td class="red">${summary.cumulative.ai}</td></tr>
         </tbody>
       </table>
       <div class="settle-foot">
-        <span>Next Hammer 下局后手：<strong>${summary.nextHammer === 'player' ? 'BLUE (YOU)' : 'RED (AI)'}</strong></span>
+        <span>${matchComplete ? 'Final score' : 'Next hammer'} · <strong>${matchComplete ? summary.cumulative.player+' – '+summary.cumulative.ai : summary.nextHammer === 'player' ? 'BLUE (YOU)' : 'RED (AI)'}</strong></span>
         <button id="btn-settle-next" class="primary-btn launch">${actionBtnLabel}</button>
       </div>
     `;
 
     if (summary.unlockedVenue) {
       const trophy = document.createElement('p');
-      trophy.textContent='解锁新场地 · '+summary.unlockedVenue;
+      trophy.textContent='New venue · '+summary.unlockedVenue;
       this.el.settleContent.querySelector('.settle-head').append(trophy);
     }
     this.el.modalSettle.classList.remove('hidden');
@@ -452,12 +429,11 @@ class HourglassHudController {
     }
   }
 
-  /** 渲染 12 队锦标赛可视化 Bracket（4 种子轮空 + 8 队首轮 → 8 强 → 半决赛 → 决赛） */
   renderTournamentModal(snapshot) {
     if (!this.el.bracketContent) return;
     const renderMatchCard = (m, label) => {
-      const hName = m.home ? `#${m.home.seed} ${m.home.name}` : '待定 TBD';
-      const aName = m.away ? `#${m.away.seed} ${m.away.name}` : '待定 TBD';
+      const hName = m.home ? `#${m.home.seed} ${m.home.name}` : 'TBD';
+      const aName = m.away ? `#${m.away.seed} ${m.away.name}` : 'TBD';
       const hWin = m.winner && m.home && m.winner.id === m.home.id;
       const aWin = m.winner && m.away && m.winner.id === m.away.id;
       const isPlayer = (m.home && m.home.isPlayer) || (m.away && m.away.isPlayer);
@@ -472,34 +448,34 @@ class HourglassHudController {
 
     const next = snapshot.nextPlayerMatch;
     const headerStatus = snapshot.champion
-      ? `🏆 锦标赛冠军：${snapshot.champion.name}`
+      ? `🏆 Champion · ${snapshot.champion.name}`
       : next
-        ? `下一战：${next.stageLabel} vs ${next.opponent.name}（${this.config.LEVELS[next.levelIndex].nameZh}）`
-        : '12 队雪沙漏锦标赛进行中';
+        ? `Next · ${next.stageLabel} vs ${next.opponent.name} (${this.config.LEVELS[next.levelIndex].shortName})`
+        : 'Snowglass Cup in progress';
 
     this.el.bracketContent.innerHTML = `
       <div class="bracket-status">
         <span>${headerStatus}</span>
         <div class="bracket-actions">
-          ${next ? '<button id="btn-play-cup-match" class="primary-btn launch">进入本轮对决</button>' : ''}
-          <button id="btn-reset-cup" class="ghost-btn">重置签表</button>
+          ${next ? '<button id="btn-play-cup-match" class="primary-btn launch">Play match</button>' : ''}
+          <button id="btn-reset-cup" class="ghost-btn">Reset bracket</button>
         </div>
       </div>
       <div class="bracket-grid">
         <div class="b-col">
-          <h4>首轮（8 队捉对）</h4>
+          <h4>Play-in</h4>
           ${snapshot.playIn.map((m) => renderMatchCard(m)).join('')}
         </div>
         <div class="b-col">
-          <h4>8 强（4 种子轮空）</h4>
+          <h4>Quarterfinals</h4>
           ${snapshot.quarterfinals.map((m) => renderMatchCard(m)).join('')}
         </div>
         <div class="b-col">
-          <h4>半决赛</h4>
+          <h4>Semifinals</h4>
           ${snapshot.semifinals.map((m) => renderMatchCard(m)).join('')}
         </div>
         <div class="b-col">
-          <h4>午夜冰宫总决赛</h4>
+          <h4>Ice Palace Final</h4>
           ${renderMatchCard(snapshot.final, 'FINAL')}
         </div>
       </div>

@@ -11,7 +11,7 @@
     if(unlocked>=levels.length)return '';
     unlocked++;
     try{localStorage.setItem(key,String(unlocked));}catch{}
-    return levels[unlocked-1].nameZh;
+    return levels[unlocked-1].shortName;
   }
   function miniature(lv,open){
     const i=lv.index,id='globe'+i;
@@ -47,14 +47,14 @@
       const open=i<unlocked;
       select.options[i].disabled=!open;
       const button=document.createElement('button');
-      button.type='button';button.disabled=!open;button.title=lv.mechanicZh;
-      button.innerHTML=miniature(lv,open)+'<span>'+lv.nameZh+'</span><small>'+(open?'OPEN':'未解锁')+'</small>';
+      button.type='button';button.disabled=!open;button.title=lv.mechanic;
+      button.innerHTML=miniature(lv,open)+'<span>'+lv.shortName+'</span><small>'+(open?'OPEN':'LOCKED')+'</small>';
       button.onclick=()=>{select.value=String(i);sync();};
       cabinet.append(button);
     });
     function sync(){
       Array.from(cabinet.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Number(select.value))));
-      document.getElementById('cabinet-note').textContent='已解锁 '+unlocked+'/8　·　'+(unlocked<8?'赢得一场比赛，解锁下一处起始场地。':'全部场地已开放。')+'　'+levels[Number(select.value)].mechanicZh;
+      document.getElementById('cabinet-note').textContent='Open '+unlocked+'/8 · '+(unlocked<8?'Win a match to unlock the next starting venue.':'All venues unlocked.')+' '+levels[Number(select.value)].mechanic;
     }
     select.onchange=sync; sync();
   }

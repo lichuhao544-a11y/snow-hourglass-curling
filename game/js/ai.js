@@ -1,13 +1,4 @@
-/**
- * game/js/ai.js — 基于同源物理引擎前向模拟的候选轨迹搜索 AI（5 档 Skip 真实区分）
- *
- * 系统清单：
- * - 完全复用 physics.js 的 simulateShot 物理前向模拟，绝不作弊瞬移或篡改碰撞结果
- * - 针对当前盘面敌我壶分布、雪层厚度、Hammer 后手与双规则模式，生成 Draw / Guard / Take-out / Freeze / Raise / Double 候选
- * - 根据入洞价值、环区得分差、防守遮挡（Guard）价值与失误风险对每个候选打分选优
- * - 5 档 AI Skip 在搜索预算、战术权重、出手抖动误差与滑行刷冰纠偏上真实分层
- */
-
+// Score candidate deliveries with the live physics engine on isolated world snapshots.
 function resolveAiDependencies(physicsEngine, configOverride) {
   const cfg =
     configOverride ||
@@ -17,7 +8,6 @@ function resolveAiDependencies(physicsEngine, configOverride) {
   return cfg;
 }
 
-/** 估算在当前雪层和关卡下，从发球线刚好滑行 distance 米所需的基准初速度 */
 function estimateSpeedForDistance(distance, snowLevel, levelPhysics, config) {
   const P = config.PHYSICS;
   const clampedSnow = Math.max(0, Math.min(1, snowLevel));
@@ -27,16 +17,15 @@ function estimateSpeedForDistance(distance, snowLevel, levelPhysics, config) {
   return Math.max(P.minLaunchSpeed, Math.min(P.maxLaunchSpeed, speed));
 }
 
-/** 根据目标点 (tx, tz) 反算粗略瞄准角与初速度（考虑旋转弧线补偿） */
 function aimAtPoint(team, tx, tz, speed, spin, config) {
   const side = config.TEAMS[team].side; // player:+1 (z=+9.2 -> -Z), ai:-1 (z=-9.2 -> +Z)
   const startZ = config.TEAMS[team].deliveryZ;
   const dx = tx;
   const dz = tz - startZ;
   const forward = Math.max(1.0, Math.abs(dz));
-  // 基准方向角（sin(angle) * side = dx / dist）
+
   let angle = Math.atan2(dx * side, forward);
-  // 旋转弧线提前量补偿：顺时针(spin>0)相对前进方向向右偏，因此起始角向左回补
+
   const curlComp = -spin * 0.145 * (6.2 / Math.max(3.2, speed));
   angle += curlComp;
   const clamped = Math.max(-config.PHYSICS.maxAimAngleRad, Math.min(config.PHYSICS.maxAimAngleRad, angle));
@@ -49,9 +38,6 @@ class CurlingAiSkip {
     this.config = resolveAiDependencies(physicsEngine, configOverride);
   }
 
-  /**
-   * 为指定阵营与 6 种预设之一计算瞄准辅助建议（玩家和 AI 共用，纯粹几何+物理估算）
-   */
   suggestPresetAim(presetId, team, world) {
     const cfg = this.config;
     const side = cfg.TEAMS[team].side;
@@ -112,14 +98,10 @@ class CurlingAiSkip {
       return { ...aimAtPoint(team, tx, tz, speed, -0.15, cfg), presetId };
     }
 
-    // 默认 Draw（精准入洞：速度微调至刚好以低速滑入洞口吸附区）
     const spin = levelPhysics.windX ? -Math.sign(levelPhysics.windX) * 0.55 : 0.35;
     return { ...aimAtPoint(team, 0, 0, drawSpeed, spin, cfg), presetId: 'draw' };
   }
 
-  /**
-   * AI 核心决策入口：构造多样化候选集 → 逐一运行 physics.simulateShot → 按盘面价值选最优投壶
-   */
   chooseShot(context) {
     const {
       team = 'ai',
@@ -147,7 +129,6 @@ class CurlingAiSkip {
     const drawSpeed = estimateSpeedForDistance(Math.abs(startZ) * 0.98, world.snowLevel, levelPhysics, cfg);
     const candidates = [];
 
-    // A. 精准入洞（Draw）多旋向/微调力度候选（含左右绕柱线路）
     const drawOffsets = [
       { tx: 0, tz: 0, sMult: 0.96, spin: 0.0, tag: 'draw' },
       { tx: 0, tz: 0, sMult: 1.00, spin: 0.35, tag: 'draw' },
@@ -167,7 +148,6 @@ class CurlingAiSkip {
       });
     }
 
-    // B. Guard 中路设防候选（尤其在己方已有得分壶或对手握有 Hammer 时极具战略价值）
     const guardZList = [-side * cfg.SHEET.guardLineZ, -side * (cfg.SHEET.outerRingRadius + cfg.SHEET.stoneRadius)];
     const guardXList = [0, -0.85, 0.85];
     for (const gz of guardZList) {
@@ -181,7 +161,6 @@ class CurlingAiSkip {
       }
     }
 
-    // C. Take-out 撞飞对手环区内威胁壶候选
     const oppThreats = activeOpp.filter((s) => Math.hypot(s.x, s.z) <= cfg.SHEET.outerRingRadius + 0.55).slice(0, 4);
     for (const opp of oppThreats) {
       const hitSpeeds = [8.4, 9.6, 10.3];
@@ -192,7 +171,7 @@ class CurlingAiSkip {
           targetId: opp.id,
           sweepPlan: 'none',
         });
-        // 偏移半个壶径打侧面角度，兼顾双飞或保留己壶
+
         candidates.push({
           ...aimAtPoint(team, opp.x + 0.24, opp.z, spd, -0.22, cfg),
           tactic: 'takeout',
@@ -208,7 +187,6 @@ class CurlingAiSkip {
       }
     }
 
-    // D. Double 双飞清场（存在两颗近距对手壶时瞄准夹角）
     if (oppThreats.length >= 2) {
       for (let i = 0; i < Math.min(2, oppThreats.length); i++) {
         for (let j = i + 1; j < Math.min(3, oppThreats.length); j++) {
@@ -227,7 +205,6 @@ class CurlingAiSkip {
       }
     }
 
-    // E. Freeze 贴靠对手关键壶前停住
     if (oppThreats.length > 0) {
       const topOpp = oppThreats[0];
       const fz = topOpp.z + side * (cfg.SHEET.stoneRadius * 2.15);
@@ -244,7 +221,6 @@ class CurlingAiSkip {
       });
     }
 
-    // F. Raise 推进己方前场防守壶入圈/入洞
     for (const own of activeOwn.slice(0, 2)) {
       if (own.z * side > 0.8 && Math.abs(own.x) < 1.8) {
         candidates.push({
@@ -255,7 +231,6 @@ class CurlingAiSkip {
       }
     }
 
-    // 按 AI Skip 的搜索预算截断并保证覆盖多战术
     const evalList = candidates.slice(0, Math.max(12, skip.candidateBudget));
     const baseEval = this.scoreWorldState(world, team, oppTeam, ruleMode, skip, endState);
 
@@ -283,7 +258,6 @@ class CurlingAiSkip {
 
       let utility = this.scoreWorldState(sim.world, team, oppTeam, ruleMode, skip, endState) - baseEval;
 
-      // 鼓励在真实盘面中体现战术性格（如己方内圈领先时设 Guard、敌方多壶威胁时打 Take-out）
       if (cand.tactic === 'guard' && ruleMode==='points' && baseEval>0 &&
           endState?.status!=='tiebreaker' && endState?.stonesLeft?.[oppTeam]!==0 &&
           sim.stone.state==='active' && -side*sim.stone.z>cfg.SHEET.outerRingRadius) {
@@ -300,10 +274,9 @@ class CurlingAiSkip {
         utility += 0.35 * skip.aggression;
       }
       if (sim.skimmed && cand.tactic === 'draw') {
-        utility -= 1.4; // 惩罚想轻推却过洞超速
+        utility -= 1.4;
       }
 
-      // 轻微确定性扰动避免同分总选同一条线路
       const tieNoise = rng ? (rng.next() - 0.5) * (0.28 * (1.15 - skip.tacticalDepth)) : 0;
       const totalUtility = utility + tieNoise;
 
@@ -314,7 +287,6 @@ class CurlingAiSkip {
       }
     }
 
-    // 根据 Skip 档位施加真实投壶执行误差（低档易抖动，宗师极稳）
     const gauss = () => (rng ? rng.gaussian() : 0);
     const finalAngle = Math.max(
       -cfg.PHYSICS.maxAimAngleRad,
@@ -326,7 +298,6 @@ class CurlingAiSkip {
     );
     const finalSpin = Math.max(-1, Math.min(1, bestCandidate.spin + gauss() * skip.spinJitter));
 
-    // 构造实时动态刷冰决策：仅高档 AI 会在壶速度偏短、尚未越过洞口时主动刷冰补距
     const targetDistToHole = bestSim ? bestSim.finalDist : 0;
     const sweepDecider = (stone) => {
       if (skip.sweepSkill < 0.2) return false;
@@ -335,7 +306,7 @@ class CurlingAiSkip {
       const speed = Math.hypot(stone.vx, stone.vz);
       const movingTowardHole = stone.x * stone.vx + stone.z * stone.vz < 0;
       if (!movingTowardHole) return false;
-      // 距离洞口还有一段且速度已经衰减偏低，需要刷冰送进洞口/内圈
+
       if (dist > cfg.PHYSICS.sinkRadius * 1.2 && dist < 5.2) {
         const expectedStopDist = (speed * speed) / (2 * 0.17 * cfg.PHYSICS.gravity);
         if (expectedStopDist < dist * (0.94 + (1 - skip.sweepSkill) * 0.08)) {
@@ -357,7 +328,6 @@ class CurlingAiSkip {
     };
   }
 
-  /** 对单个物理局面给出数值估值（己方正值、敌方负值） */
   scoreWorldState(world, team, oppTeam, ruleMode, skip, endState) {
     const cfg = this.config;
     const S = cfg.SHEET;
@@ -393,7 +363,7 @@ class CurlingAiSkip {
       } else if (dist <= S.outerRingRadius + S.stoneRadius * 0.35) {
         score += sign * (R.pointsOuter * 1.15 + (1 - dist / S.outerRingRadius) * 0.35);
       } else {
-        // 中路 Guard 价值：挡在对手发球来路与原点之间，保护己方内圈优势
+
         const inFrontOfOpp = s.z * (-side) > 1.8 && s.z * (-side) < 5.6 && Math.abs(s.x) < 1.25;
         if (inFrontOfOpp && s.team === team) {
           score += 0.55 * skip.tacticalDepth;
@@ -401,7 +371,6 @@ class CurlingAiSkip {
       }
     }
 
-    // 己方拥有内圈壶且前方存在己方中路护盾时额外加分（鼓励真实 Guard 布局）
     if (ownInnerStones.length > 0) {
       const hasGuard = world.stones.some(
         (s) =>
@@ -416,7 +385,6 @@ class CurlingAiSkip {
       }
     }
 
-    // 若即将进入雪层耗尽或末轮，提高即时得分权重
     if (world.snowLevel < cfg.RULES.snowWarningThreshold || (endState && endState.lastPairActive)) {
       score *= 1.15;
     }

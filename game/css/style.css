@@ -1,5 +1,3 @@
-/* game/css/style.css — 雪沙漏冰壶微缩工艺风格克制 HUD 样式 */
-
 :root {
   --bg-deep: #0c141f;
   --panel-bg: rgba(16, 23, 33, 0.76);
@@ -39,7 +37,6 @@ html, body {
   touch-action: none;
 }
 
-/* 穿过玻璃时的短暂雾气白晕层 */
 #glass-flash {
   position: fixed;
   inset: 0;
@@ -50,7 +47,6 @@ html, body {
   z-index: 15;
 }
 
-/* 入场动画轻字幕与跳过按钮 */
 #intro-overlay {
   position: fixed;
   inset: 0;
@@ -88,7 +84,6 @@ html, body {
   background: rgba(34, 46, 62, 0.86);
 }
 
-/* 主 HUD 顶栏与底栏容器 */
 #hud-root {
   position: fixed;
   inset: 0;
@@ -231,7 +226,6 @@ html, body {
 .stone-dot.red.on { background: var(--red-team); box-shadow: 0 0 4px rgba(235, 122, 103, 0.6); }
 .stone-dot.off { background: rgba(255, 255, 255, 0.08); opacity: 0.38; }
 
-/* 右上角沙漏雪层时钟与快捷图标 */
 .clock-card {
   min-width: 274px;
   display: flex;
@@ -321,7 +315,6 @@ html, body {
   text-align: right;
 }
 
-/* 中央顶部轻提示条 */
 #hud-turn-banner {
   position: absolute;
   top: 16px;
@@ -337,7 +330,6 @@ html, body {
   backdrop-filter: blur(6px);
 }
 
-/* 事件提示 Toast */
 .event-toast {
   position: absolute;
   top: 64px;
@@ -370,7 +362,6 @@ html, body {
   background: rgba(45, 33, 14, 0.90);
 }
 
-/* 底部紧凑投壶操控栏 */
 #control-bar {
   position: absolute;
   bottom: 14px;
@@ -506,7 +497,6 @@ html, body {
   background: linear-gradient(90deg, #ffd166, #fff2c2);
 }
 
-/* 模态框（设置 / 结算 / 12 队锦标赛） */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -571,7 +561,6 @@ html, body {
   margin-top: 14px;
 }
 
-/* 结算战报表 */
 .settle-head {
   text-align: center;
   margin-bottom: 12px;
@@ -624,7 +613,6 @@ html, body {
   font-size: 13px;
 }
 
-/* 12 队锦标赛 Bracket */
 .bracket-status {
   display: flex;
   justify-content: space-between;
