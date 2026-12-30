@@ -287,10 +287,32 @@ function createIceSheetCanvasTexture(config, levelConfig) {
   return tex;
 }
 
+function drawSnowflakeEmblem(ctx, cx, cy, r, color) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 4.2;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    ctx.rotate(Math.PI / 3);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -r);
+    ctx.moveTo(-r * 0.28, -r * 0.56);
+    ctx.lineTo(0, -r * 0.78);
+    ctx.lineTo(r * 0.28, -r * 0.56);
+    ctx.moveTo(-r * 0.2, -r * 0.3);
+    ctx.lineTo(0, -r * 0.46);
+    ctx.lineTo(r * 0.2, -r * 0.3);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function createPlaqueCanvasRig(config) {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
-  canvas.height = 256;
+  canvas.height = 288;
   const ctx = canvas.getContext('2d');
   const tex = new THREE.CanvasTexture(canvas);
   tex.anisotropy = 4;
@@ -299,64 +321,142 @@ function createPlaqueCanvasRig(config) {
   let lastEngraving = '';
   function update(data) {
     const key = [data.currentEnd, data.totalEnds, data.hammer, data.playerScore, data.aiScore,
-      Math.round((data.snowLevel ?? 1) * 100), data.lastPairActive, data.caption].join('|');
+      Math.round((data.snowLevel ?? 1) * 100), data.lastPairActive, data.caption, Boolean(data.introMode)].join('|');
     if (key === lastEngraving) return;
     lastEngraving = key;
-    const grad = ctx.createLinearGradient(0, 0, 1024, 256);
-    grad.addColorStop(0, '#3a2819');
-    grad.addColorStop(0.5, '#593d24');
-    grad.addColorStop(1, '#312014');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1024, 256);
 
-    ctx.strokeStyle = '#d4a862';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(14, 14, 996, 228);
-    ctx.strokeStyle = 'rgba(245, 210, 140, 0.4)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(26, 26, 972, 204);
+    // Warm antique parchment-brass face matching the reference cast nameplate.
+    const bg = ctx.createRadialGradient(512, 134, 40, 512, 144, 580);
+    bg.addColorStop(0, '#efe1c0');
+    bg.addColorStop(0.62, '#d8c092');
+    bg.addColorStop(1, '#a98a58');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 1024, 288);
 
-    ctx.fillStyle = '#f2d399';
-    ctx.font = 'bold 34px Georgia, serif';
-    ctx.textAlign = 'left';
-    const endLabel = `END ${data.currentEnd}/${data.totalEnds}`;
-    ctx.fillText(endLabel, 54, 72);
+    // Subtle brushed patina grain.
+    ctx.fillStyle = 'rgba(72, 48, 22, 0.05)';
+    for (let y = 8; y < 280; y += 6) {
+      ctx.fillRect(16, y, 992, 1.5);
+    }
 
-    ctx.textAlign = 'center';
-    const hammerLabel = data.hammer === 'player' ? 'HAMMER: BLUE' : 'HAMMER: RED';
-    ctx.fillStyle = data.hammer === 'player' ? '#8fd0ff' : '#ff9c87';
-    ctx.fillText(hammerLabel, 512, 72);
+    // Outer cast bronze bevel + inner engraved filigree hairline with notched corners.
+    ctx.strokeStyle = '#53391d';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(10, 10, 1004, 268);
+    ctx.strokeStyle = '#f6e4b8';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(22, 22, 980, 244);
+    ctx.strokeStyle = '#6c4d29';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(32, 32, 960, 224);
 
-    ctx.textAlign = 'right';
-    const snowPct = Math.round((data.snowLevel ?? 1) * 100);
-    ctx.fillStyle = data.lastPairActive ? '#ffcb6b' : '#cfe5f7';
-    ctx.fillText(data.lastPairActive ? 'LAST PAIR' : `SNOW ${snowPct}%`, 970, 72);
+    // Symmetrical engraved snowflakes left and right.
+    drawSnowflakeEmblem(ctx, 88, 144, 34, '#5a3d1e');
+    drawSnowflakeEmblem(ctx, 936, 144, 34, '#5a3d1e');
 
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 82px Georgia, serif';
-    ctx.fillStyle = '#7ec8ff';
-    ctx.fillText(`${data.playerScore}`, 320, 166);
-    ctx.fillStyle = '#e8cfa0';
-    ctx.font = 'bold 54px Georgia, serif';
-    ctx.fillText('—', 512, 160);
-    ctx.font = 'bold 82px Georgia, serif';
-    ctx.fillStyle = '#f48673';
-    ctx.fillText(`${data.aiScore}`, 704, 166);
+    if (data.introMode) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#23170c';
+      ctx.font = 'bold 64px Georgia, serif';
+      ctx.fillText('Snowglass Curling Cup', 512, 136);
 
-    ctx.font = 'bold 26px Georgia, serif';
-    ctx.fillStyle = '#9fc7e8';
-    ctx.fillText('BLUE', 180, 158);
-    ctx.fillStyle = '#e89d8e';
-    ctx.fillText('RED', 844, 158);
+      ctx.strokeStyle = '#6b4c28';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(270, 194);
+      ctx.lineTo(368, 194);
+      ctx.moveTo(656, 194);
+      ctx.lineTo(754, 194);
+      ctx.stroke();
 
-    ctx.font = '600 22px Georgia, serif';
-    ctx.fillStyle = 'rgba(232, 207, 160, 0.78)';
-    ctx.fillText(data.caption || config.GAME_META.scaleCaption, 512, 222);
+      ctx.font = 'bold 34px Georgia, serif';
+      ctx.fillStyle = '#3f2b16';
+      ctx.fillText('Starting Soon', 512, 205);
+    } else {
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 30px Georgia, serif';
+      const snowPct = Math.round((data.snowLevel ?? 1) * 100);
+      const hammerTxt = data.hammer === 'player' ? 'HAMMER: BLUE' : 'HAMMER: RED';
+      const snowTxt = data.lastPairActive ? 'LAST PAIR' : `SNOW ${snowPct}%`;
+      ctx.fillStyle = '#473018';
+      ctx.fillText(`END ${data.currentEnd}/${data.totalEnds}   ·   ${hammerTxt}   ·   ${snowTxt}`, 512, 78);
+
+      ctx.font = 'bold 92px Georgia, serif';
+      ctx.fillStyle = '#174d7a';
+      ctx.fillText(`${data.playerScore}`, 364, 178);
+      ctx.fillStyle = '#5a3e1f';
+      ctx.font = 'bold 58px Georgia, serif';
+      ctx.fillText('—', 512, 172);
+      ctx.font = 'bold 92px Georgia, serif';
+      ctx.fillStyle = '#92261f';
+      ctx.fillText(`${data.aiScore}`, 660, 178);
+
+      ctx.font = 'bold 30px Georgia, serif';
+      ctx.fillStyle = '#1c5380';
+      ctx.fillText('BLUE', 240, 168);
+      ctx.fillStyle = '#952921';
+      ctx.fillText('RED', 784, 168);
+
+      ctx.font = '700 22px Georgia, serif';
+      ctx.fillStyle = '#563c1e';
+      ctx.fillText(data.caption || config.GAME_META.scaleCaption, 512, 236);
+    }
 
     tex.needsUpdate = true;
   }
 
-  update({ currentEnd: 1, totalEnds: 4, hammer: 'player', snowLevel: 1, playerScore: 0, aiScore: 0, lastPairActive: false });
+  update({ currentEnd: 1, totalEnds: 8, hammer: 'player', snowLevel: 1, playerScore: 0, aiScore: 0, lastPairActive: false });
+  return { canvas, texture: tex, update };
+}
+
+function createSubPlaqueRig() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 768;
+  canvas.height = 112;
+  const ctx = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 4;
+  if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+
+  let lastMode = '';
+  function update(introMode, statusLine) {
+    const key = `${introMode ? '1' : '0'}|${statusLine || ''}`;
+    if (key === lastMode) return;
+    lastMode = key;
+
+    const grad = ctx.createLinearGradient(0, 0, 0, 112);
+    grad.addColorStop(0, '#302216');
+    grad.addColorStop(0.5, '#1e140d');
+    grad.addColorStop(1, '#120b07');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 768, 112);
+
+    ctx.strokeStyle = '#a77e45';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, 752, 96);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (introMode) {
+      ctx.font = '600 34px Georgia, serif';
+      ctx.fillStyle = '#ead7b2';
+      ctx.fillText('Press', 248, 57);
+      ctx.strokeStyle = '#cfa86b';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(306, 28, 132, 56);
+      ctx.fillStyle = '#fff0cf';
+      ctx.fillText('Space', 372, 57);
+      ctx.fillStyle = '#ead7b2';
+      ctx.fillText('to Skip', 514, 57);
+    } else {
+      ctx.font = '600 30px Georgia, serif';
+      ctx.fillStyle = '#e5cf9f';
+      ctx.fillText(statusLine || 'SNOWGLASS CURLING · WINTER CUP', 384, 57);
+    }
+    tex.needsUpdate = true;
+  }
+
+  update(false, 'SNOWGLASS CURLING · WINTER CUP');
   return { canvas, texture: tex, update };
 }
 
@@ -366,8 +466,8 @@ function createHourglassGlassMaterial() {
     depthWrite: false,
     side: THREE.DoubleSide,
     uniforms: {
-      uRimColor: { value: new THREE.Color(0xcde6ff) },
-      uWarmColor: { value: new THREE.Color(0xffb566) },
+      uRimColor: { value: new THREE.Color(0xd7ecff) },
+      uWarmColor: { value: new THREE.Color(0xffaf58) },
       uFrostAmount: { value: 0.14 },
       uTime: { value: 0 },
     },
@@ -391,22 +491,36 @@ function createHourglassGlassMaterial() {
       varying vec3 vViewDir;
       varying vec3 vLocalPos;
       void main() {
-        float ndotv = abs(dot(normalize(vNormalWorld), normalize(vViewDir)));
-        float fresnel = pow(1.0 - ndotv, 2.8);
+        vec3 N = normalize(vNormalWorld);
+        vec3 V = normalize(vViewDir);
+        float ndotv = abs(dot(N, V));
 
-        float warmSide = smoothstep(-0.2, 0.8, vLocalPos.x / 18.0);
-        vec3 col = mix(uRimColor, uWarmColor, warmSide * 0.42);
+        // Double-band blown-glass thickness fresnel: crystal clear center, crisp luminous rim.
+        float rimSoft = pow(1.0 - ndotv, 2.55);
+        float rimCrisp = pow(1.0 - ndotv, 6.2);
+        vec3 R = reflect(-V, N);
 
-        vec3 reflected=reflect(-normalize(vViewDir), normalize(vNormalWorld));
-        float softbox=pow(max(0.,dot(reflected,normalize(vec3(-.86,.49,.27)))),48.);
-        float hearth=pow(max(0.,dot(reflected,normalize(vec3(.84,.27,.46)))),95.);
-        float glints=pow(max(0.,cos(14.*reflected.x+reflected.y)),26.)*fresnel;
-        float strip=exp(-135.*abs(abs(reflected.x)-.801))*(1.-smoothstep(.06,.49,abs(reflected.y-.17)));
-        float candles=pow(max(0.,cos(reflected.y*44.+reflected.x*8.)),12.)*fresnel;
-        float shine=(softbox*.48+hearth*.45+glints*.52+strip*.71+candles*.31)*smoothstep(.04,.13,uFrostAmount);
-        col=mix(col,vec3(1.,.8,.53),min(1.,shine+fresnel*.51));
-        float alpha=clamp(fresnel*.68+shine*.83+uFrostAmount*.09,.012,.91);
-        gl_FragColor=vec4(col+shine*.22,alpha);
+        // Soft upper-right wintry window reflection arc (matching macro blown-glass study).
+        float winArc = pow(max(0.0, dot(R, normalize(vec3(0.66, 0.56, 0.50)))), 18.0);
+        float winCore = pow(max(0.0, dot(R, normalize(vec3(0.62, 0.60, 0.51)))), 72.0);
+        // Right-side brass lantern warm specular + left hearth rim bounce.
+        float lanternSpec = pow(max(0.0, dot(R, normalize(vec3(0.84, -0.14, 0.52)))), 34.0);
+        float hearthRim = pow(max(0.0, dot(R, normalize(vec3(-0.82, 0.16, 0.54)))), 24.0);
+
+        float extMask = smoothstep(0.04, 0.12, uFrostAmount);
+        vec3 rimTint = mix(uRimColor, uWarmColor, smoothstep(-0.35, 0.75, -vLocalPos.x / 18.0) * 0.36);
+
+        // Gentle lower-bulb glass mist where snow settles against the curve.
+        float lowerMist = smoothstep(-10.0, -19.2, vLocalPos.y) * rimSoft * 0.22;
+
+        vec3 col = rimTint * (0.62 * rimSoft + 0.58 * rimCrisp);
+        col += vec3(0.92, 0.96, 1.0) * (winArc * 0.38 + winCore * 0.62) * extMask;
+        col += vec3(1.0, 0.74, 0.38) * (lanternSpec * 0.44 + hearthRim * 0.32) * extMask;
+        col += vec3(0.84, 0.91, 0.98) * lowerMist;
+
+        float specAlpha = (winArc * 0.26 + winCore * 0.48 + lanternSpec * 0.28 + hearthRim * 0.18) * extMask;
+        float alpha = clamp(rimSoft * 0.46 + rimCrisp * 0.38 + specAlpha + lowerMist + uFrostAmount * 0.035, 0.014, 0.86);
+        gl_FragColor = vec4(col, alpha);
       }
     `,
   });
@@ -475,15 +589,21 @@ class AssetLoaderBridge {
       }
       if (hg.lowerSnowMound) {
         const collected = 1.0 - level;
-        const sy = 0.28 + collected * 0.78;
+        const sy = 0.34 + collected * 0.72;
         hg.lowerSnowMound.scale.set(1, sy, 1);
-        hg.lowerSnowMound.position.y = this.config.HOURGLASS.lowerFloorY + 1.4 + collected * 2.8;
+        hg.lowerSnowMound.position.y = this.config.HOURGLASS.lowerFloorY + 0.45 + collected * 0.35;
+      }
+      if (hg.setSnowFlow) {
+        hg.setSnowFlow(level, Boolean(snowState.chimeSurge), Boolean(snowState.handShadowOpacity > 0));
       }
       if (hg.handShadowMat) {
         hg.handShadowMat.opacity = snowState.handShadowOpacity || 0;
       }
       if (hg.plaqueRig && snowState.plaqueData) {
         hg.plaqueRig.update(snowState.plaqueData);
+      }
+      if (hg.subPlaqueRig && snowState.plaqueData) {
+        hg.subPlaqueRig.update(Boolean(snowState.plaqueData.introMode), snowState.plaqueData.subCaption);
       }
     }
   }

@@ -101,9 +101,9 @@ class HourglassCameraController {
       pos.set(0.0, 14.2, 6.4);
       look.set(0.0, -0.5, -0.4);
     } else if (mode === 'overview') {
-
-      pos.set(0.0, 13.2, 72.4);
-      look.set(0.0, -7.05, 0.0);
+      // Balanced macro studio framing: complete snow-capped hourglass, both plaques with table margin, lantern, books, and crisp upper rink.
+      pos.set(0.0, 12.0, 75.5);
+      look.set(0.0, -5.6, 0.0);
     } else if(mode==='drop'){
       const H=this.config.HOURGLASS;
       const p=smoothstep01(((context.dropProgress||0)-.42)/.58);
@@ -111,8 +111,8 @@ class HourglassCameraController {
       look.set(0,H.neckY-1.22-5.2*p,0);
     } else if (mode === 'flip') {
 
-      pos.set(5, 6.5, 92);
-      look.set(0.0, -2.6, 0.0);
+      pos.set(5, 6.8, 95);
+      look.set(0.0, -2.2, 0.0);
     } else if (mode === 'settle') {
 
       pos.set(3.2, 11.4, 8.8);

@@ -382,12 +382,41 @@
     terrain.computeVertexNormals();
     const shore=new T.Mesh(terrain,materials.drift);
     shore.name='Lakeshore • powder';shore.receiveShadow=true;root.add(shore);
-    const under=new T.Mesh(new T.CylinderGeometry(R,R-.42,.32,56,1,true),
-      new T.MeshPhongMaterial({color:0x254466,side:T.DoubleSide,transparent:true,opacity:.71,depthWrite:false}));
-    under.position.y=H.upperDeckY-.16;under.name='Lake • translucent funnel';root.add(under);
-    const underside=new T.Mesh(new T.RingGeometry(S.holeVisualRadius,R-.42,72).rotateX(PI/2),
-      new T.MeshPhongMaterial({color:0x7896b2,specular:0x91baca,shininess:12}));
-    underside.name='Lake • ice shelf';underside.position.y=-.32;root.add(underside);
+    const under=new T.Mesh(new T.CylinderGeometry(R,R-.48,.34,56,1,true),
+      new T.MeshPhongMaterial({color:0x4b6e8c,side:T.DoubleSide,transparent:true,opacity:.58,depthWrite:false}));
+    under.position.y=H.upperDeckY-.17;under.name='Lake • translucent edge';root.add(under);
+    const underside=new T.Mesh(new T.RingGeometry(S.holeVisualRadius,R-.48,72).rotateX(PI/2),
+      new T.MeshPhongMaterial({color:0x9ebcd4,specular:0xcbe4f5,shininess:22,transparent:true,opacity:.48,depthWrite:false}));
+    underside.name='Lake • ice shelf';underside.position.y=-.34;root.add(underside);
+    // Subtle crystal-ice funnel throat linking center hole (0,0) down to the glass waist.
+    const chuteProfile=[
+      [S.holeVisualRadius*1.02,-.02],
+      [S.holeVisualRadius*.90,-.48],
+      [S.holeVisualRadius*.62,-1.95],
+      [S.holeVisualRadius*.52,-4.4],
+      [S.holeVisualRadius*.58,H.neckY+.25],
+    ].map(([r,y])=>new T.Vector2(r,y));
+    const chuteGeo=new T.LatheGeometry(chuteProfile,28);
+    const chuteMat=new T.MeshPhongMaterial({
+      color:0xe8f6ff,emissive:0x1b3a56,specular:0xffffff,shininess:110,
+      transparent:true,opacity:.18,side:T.DoubleSide,depthWrite:false
+    });
+    const chute=new T.Mesh(chuteGeo,chuteMat);
+    chute.name='Lake • central snow chute';chute.renderOrder=5;root.add(chute);
+    // Subtle sloped snow collar around the central hole visually showing snow feeding into the neck.
+    const collarGeo=new T.RingGeometry(S.holeVisualRadius*.92,S.holeVisualRadius*2.15,40,4);
+    collarGeo.rotateX(-PI/2);
+    const cPos=collarGeo.attributes.position;
+    for(let i=0;i<cPos.count;i++){
+      const d=Math.hypot(cPos.getX(i),cPos.getZ(i));
+      const u=Math.max(0,Math.min(1,(d-S.holeVisualRadius*.92)/(S.holeVisualRadius*1.23)));
+      cPos.setY(i,-.06*(1-u)+.012*u);
+    }
+    collarGeo.computeVertexNormals();
+    const snowCollar=new T.Mesh(collarGeo,new T.MeshLambertMaterial({
+      color:0xeef6ff,transparent:true,opacity:.52,depthWrite:false
+    }));
+    snowCollar.name='Lake • hole snow feed';snowCollar.position.y=.012;root.add(snowCollar);
     // The ring and its snow share a physical opening, including the UV cutout.
     const shape=new T.Shape();
     const w=S.halfWidth+.109,h=S.halfLength+.109;
@@ -401,11 +430,12 @@
     ice.name='Lake • house';ice.receiveShadow=true;root.add(ice);
     const frost=new T.Mesh(geo,new T.MeshLambertMaterial({color:0x98bbd8,transparent:true,opacity:.3,depthWrite:false}));
     frost.position.y=.008;frost.name='Lake • melting frost';root.add(frost);
-    const lip=new T.Mesh(new T.TorusGeometry(S.holeVisualRadius,.069,6,48),new T.MeshPhongMaterial({color:0xd18a36,emissive:0x542808,specular:0xffeb98,shininess:24}));
+    const lip=new T.Mesh(new T.TorusGeometry(S.holeVisualRadius,.069,8,48),new T.MeshPhongMaterial({color:0xc9964e,emissive:0x3f2108,specular:0xffe9a6,shininess:42}));
     lip.rotation.x=PI/2;lip.position.y=.019;lip.name='Lake • rim';root.add(lip);
-    const liner=new T.Mesh(new T.CylinderGeometry(S.holeVisualRadius,S.holeVisualRadius*.82,.46,36,1,true),
-      new T.MeshPhongMaterial({side:T.BackSide,color:0x362518}));
-    liner.position.y=-.23;liner.name='Lake • shaft';root.add(liner);
+    const liner=new T.Mesh(new T.CylinderGeometry(S.holeVisualRadius,S.holeVisualRadius*.84,.55,36,1,true),
+      new T.MeshPhongMaterial({side:T.BackSide,color:0x2b455e,emissive:0x102336,shininess:40}));
+    liner.position.y=-.26;liner.name='Lake • shaft';root.add(liner);
+    frost.userData.snowCollar=snowCollar;
     return frost;
   }
 
@@ -503,6 +533,10 @@
       landmark?.snow(t);
       frost.material.opacity=t*.216;
       frost.visible=t>0;
+      if(frost.userData.snowCollar){
+        frost.userData.snowCollar.material.opacity=.08+t*.48;
+        frost.userData.snowCollar.visible=t>.01;
+      }
       materials.drift.color.copy(color(0x617fa1)).lerp(color(0x99aec9),t);
       if(!first)materials.drift.color.multiply(landmark.tint);
       materials.powder.color.setScalar(.725+.275*t);

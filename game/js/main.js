@@ -580,13 +580,13 @@ class SnowHourglassGame {
     this.hud.tickToast(10);
   }
 
-  // Lift clear of the tabletop before rotating the wide wood base.
+  // Lift early and clear of the tabletop before rotating the snow-capped bronze frame.
   poseFlip() {
     const p=this.flipProgress, ease=p*p*(3-2*p);
     const H=this.config.HOURGLASS;
-    const lift=H.baseRadius*1.075*THREE.MathUtils.smoothstep(Math.min(p,1-p),0,.27);
+    const lift=H.baseRadius*1.42*THREE.MathUtils.smoothstep(Math.min(p,1-p),0,.14);
     this.hourglassPivot.position.y=H.neckY+lift;
-    this.hourglassPivot.rotation.set(Math.sin(ease*Math.PI)*.22,0,ease*Math.PI*2);
+    this.hourglassPivot.rotation.set(Math.sin(ease*Math.PI)*.20,0,ease*Math.PI*2);
     return lift;
   }
 
@@ -900,6 +900,8 @@ class SnowHourglassGame {
       aiScore: totalRed,
       lastPairActive: this.rules.end.lastPairActive,
       caption: this.config.GAME_META.scaleCaption,
+      introMode: this.phase === 'intro',
+      subCaption: this.phase === 'flip' ? 'TURNING THE HOURGLASS · NEXT VENUE' : 'SNOWGLASS CURLING · WINTER CUP',
     };
 
     const handShadowOpacity =
