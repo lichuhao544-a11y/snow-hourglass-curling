@@ -31,7 +31,7 @@ Start at Pine Lodge and play through every venue. A match win lets you choose an
 | Clocktower | A gold ring marks three seconds of faster snow loss. |
 | Ice Palace | Use less power on the slickest ice of the tour. |
 
-The four views in `shots.json` replay a seeded end at Yule Market, the third venue (zero-based index 2). Screenshot mode freezes the action and does not grant cabinet unlocks.
+The four views in `shots.json` replay a seeded end at Pine Lodge, the opening venue. Use `?shot=intro2` for the cabinet and `?shot=flow` to see the snow pass through the central opening. Screenshot mode freezes the action and does not grant cabinet unlocks.
 
 ## Architecture (`game/js/`)
 - `config.js` — Single source of truth for XZ coordinates, sink/suction/friction parameters, 8 worlds, 5 AI skips, 6 presets, and tournament teams.

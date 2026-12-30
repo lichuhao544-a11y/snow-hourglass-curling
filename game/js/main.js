@@ -652,11 +652,13 @@ class SnowHourglassGame {
       return stone;
     };
 
-    if (shotName === 'intro2' || shotName === 'intro3') {
-      this.phase = 'intro';
-      this.cameraCtrl.freezeIntroAt(shotName === 'intro2' ? 4.2 : 6.45);
-      this.hud.updateIntroVisuals(true, shotName === 'intro2' ? 2 : 3, shotName === 'intro3' ? 0.58 : 0);
+    const moments={intro2:3.42,flow:5.6,intro3:7.1};
+    if(Object.hasOwn(moments,shotName)){
+      this.phase='intro';
+      this.cameraCtrl.freezeIntroAt(moments[shotName]);
+      this.hud.updateIntroVisuals(true,shotName==='intro3'?3:2,this.cameraCtrl.glassFogFlash);
       this.syncVisualsAndPlaque();
+      this.updateDynamicMeshes(0);
       return;
     }
 
@@ -713,8 +715,8 @@ class SnowHourglassGame {
       const lift=this.poseFlip();
       this.hideControlsForShot = true;
       this.cameraCtrl.snapToMode('flip');
-      this.camera.position.set(5.0, 6.5+lift, 92);
-      this.camera.lookAt(0.0, -2.6+lift, 0.0);
+      this.camera.position.set(5.0, 6.8+lift, 139);
+      this.camera.lookAt(0.0, -6.3+lift, 0.0);
       this.hud.updateIntroVisuals(false, 4, 0);
       this.syncVisualsAndPlaque();
       this.updateDynamicMeshes(0.016);
@@ -855,7 +857,7 @@ class SnowHourglassGame {
     this.burstInst.count = this.burstParticles.length;
     this.burstInst.instanceMatrix.needsUpdate = true;
 
-    const nowSec = performance.now() * 0.001;
+    const nowSec = this.screenshotFrozen ? 1.55 : performance.now() * 0.001;
     this.cabinAssembly?.refs.animate?.(nowSec);
     this.hourglassAssembly?.refs.animate?.(nowSec,this.phase==='flip');
     if (this.cabinAssembly && this.cabinAssembly.refs && this.cabinAssembly.refs.hearthLight) {
@@ -945,6 +947,74 @@ class SnowHourglassGame {
       muted: this.audio.muted,
       hideControls: this.hideControlsForShot,
     });
+  }
+
+  // Photograph the room separately. The snowglass, stones and scoreboard
+  // are drawn at full resolution, without a blur pass over the playing field.
+  renderStudy(amount) {
+    const T=THREE,renderer=this.renderer;
+    if(!this.study){
+      const target=new T.WebGLRenderTarget(8,8);
+      target.depthTexture=new T.DepthTexture(8,8);
+      const panel=new T.Scene();
+      const shader=new T.ShaderMaterial({
+        depthTest:false,depthWrite:false,
+        uniforms:{room:{value:target.texture},depth:{value:target.depthTexture},
+          aspect:{value:1},strength:{value:1},focus:{value:125}},
+        vertexShader:`varying vec2 coord;
+        void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+        fragmentShader:`
+          varying vec2 coord;
+          uniform sampler2D room,depth;
+          uniform float aspect,strength,focus;
+          void main(){
+            float d=texture2D(depth,coord).x;
+            float z=105./(420.-419.75*d);
+            float blur=strength*(.0027+.011*smoothstep(.045,.45,abs(z-focus)/focus));
+            vec2 p=vec2(0.,1.);
+            vec3 col=vec3(0.);
+            for(int i=0;i<19;i++){
+              p=mat2(-.73737,.67549,-.67549,-.73737)*p;
+              vec2 offset=p*vec2(1./aspect,1.)*blur*sqrt(float(i)/18.);
+              col+=texture2D(room,coord+offset).rgb;
+            }
+            vec3 c=col/19.;
+            c=pow(c,vec3(.535,.574,.586));
+            c+=vec3(.067,.042,.022)*(.76+.27*sin(16.*coord.x));
+            c*=1.-.65*dot(coord-.5,coord-.5);
+            gl_FragColor=vec4(c,1.);
+          }`
+      });
+      const plane=new T.Mesh(new T.PlaneGeometry(2,2),shader);
+      plane.frustumCulled=false;panel.add(plane);
+      this.study={target,panel,shader};
+    }
+    const {target,panel,shader}=this.study;
+    const h=Math.min(720,Math.ceil(renderer.domElement.height*.92));
+    target.setSize(Math.round(this.camera.aspect*h),h);
+    shader.uniforms.strength.value=amount;
+    shader.uniforms.aspect.value=this.camera.aspect;
+    shader.uniforms.focus.value=this.camera.position.z;
+    const room=this.cabinAssembly.group,background=this.scene.background;
+    const shadow=renderer.shadowMap.needsUpdate;
+    renderer.shadowMap.needsUpdate=false;
+    this.hourglassPivot.visible=false;
+    renderer.setRenderTarget(target);
+    renderer.render(this.scene,this.camera);
+    renderer.setRenderTarget(null);
+    renderer.render(panel,this.camera);
+    this.hourglassPivot.visible=true;
+    renderer.shadowMap.needsUpdate=shadow;
+    // Keep room lights in the main scene while hiding their geometry.
+    if(!this.roomMeshes){
+      this.roomMeshes=[];
+      room.traverse(o=>{if(o.isMesh||o.isSprite||o.isPoints)this.roomMeshes.push(o);});
+    }
+    for(const o of this.roomMeshes)o.visible=false;
+    renderer.autoClear=false;this.scene.background=null;
+    renderer.render(this.scene,this.camera);
+    renderer.autoClear=true;this.scene.background=background;
+    for(const o of this.roomMeshes)o.visible=true;
   }
 
   animate(now) {
@@ -1049,15 +1119,47 @@ class SnowHourglassGame {
       this.syncVisualsAndPlaque();
     }
 
-    if (this.phase==='flip') this.renderer.shadowMap.needsUpdate=true;
+    // Reuse the miniature's shadow in its local frame during the turn.
+    if(this.phase==='flip' && this.lockedShadow && !this.renderer.shadowMap.needsUpdate){
+      this.hourglassWorldRoot.updateWorldMatrix(true,false);
+      this.moonLight.shadow.matrix.copy(this.lockedShadow).multiply(this.shadowInverse.copy(this.hourglassWorldRoot.matrixWorld).invert());
+    }
     const eye=this.camera.position;
     const inside=this.phase!=='flip' && eye.y<=this.config.HOURGLASS.upperDomeTopY+.01 &&
       Math.hypot(eye.x,eye.z)<this.config.HOURGLASS.villageRadius;
     const horizon=this.villageAssembly.refs.horizon;
     if(horizon)horizon.visible=inside;
     this.hourglassAssembly.refs.view(inside,this.phase==='flip');
-    this.renderer.render(this.scene, this.camera);
+    const macro=THREE.MathUtils.smoothstep(eye.z,30,121);
+    this.villageAssembly.refs.frameGrove?.(this.phase==='intro' ? eye.z>17.5 : macro>.1);
+    this.camera.zoom=1+macro*(this.phase==='flip'?.392:this.phase==='intro'?.564:.479);
+    this.camera.zoom*=1-macro*Math.max(0,1-this.camera.aspect/1.16);
+    this.hourglassWorldRoot.scale.set(1+.092*macro,1,1+.092*macro);
+    // Leave room below the whole plinth for the launch and sweep controls.
+    const controls=this.cameraCtrl.mode==='overview' && !this.hideControlsForShot &&
+      (this.phase==='player-aim'||this.phase==='sliding-player');
+    this.barFraming=THREE.MathUtils.damp(this.barFraming||0,controls?1:0,10,dt);
+    const lift=this.barFraming*macro;
+    this.camera.zoom*=1-.24*lift;
+    this.camera.updateProjectionMatrix();
+    if(lift>0){
+      this.camera.projectionMatrix.elements[9]-=.161*lift;
+      this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
+    }
+    this.scene.fog.density=.0082-.00665*macro;
+    this.hourglassAssembly.refs.neckStreamMat.size=.051+.227*THREE.MathUtils.smoothstep(eye.z,18,36)+.29*macro;
+    const baking=this.renderer.shadowMap.needsUpdate;
+    if(eye.z>22){
+      this.renderer.info.autoReset=false;
+      this.renderer.info.reset();
+      this.renderStudy(THREE.MathUtils.smoothstep(eye.z,22,50));
+      this.renderer.info.autoReset=true;
+    }else this.renderer.render(this.scene,this.camera);
 
+    if(baking){
+      this.lockedShadow=this.moonLight.shadow.matrix.clone().multiply(this.hourglassWorldRoot.matrixWorld);
+      this.shadowInverse=new THREE.Matrix4();
+    }
     this.perf.frameCount += 1;
     this.perf.accumTime += elapsed;
     this.perf.calls = this.renderer.info.render.calls;

@@ -391,10 +391,10 @@
     // Subtle crystal-ice funnel throat linking center hole (0,0) down to the glass waist.
     const chuteProfile=[
       [S.holeVisualRadius*1.02,-.02],
-      [S.holeVisualRadius*.90,-.48],
-      [S.holeVisualRadius*.62,-1.95],
-      [S.holeVisualRadius*.52,-4.4],
-      [S.holeVisualRadius*.58,H.neckY+.25],
+      [S.holeVisualRadius*.985,-.48],
+      [S.holeVisualRadius*.89,-1.95],
+      [S.holeVisualRadius*.76,-4.4],
+      [S.holeVisualRadius*.718,H.neckY+.25],
     ].map(([r,y])=>new T.Vector2(r,y));
     const chuteGeo=new T.LatheGeometry(chuteProfile,28);
     const chuteMat=new T.MeshPhongMaterial({
@@ -461,13 +461,13 @@
     repeat(root,'Snow • contact shadows',plane,mat(0x091729,.81),shadows);
     repeat(root,'Snow • amber light',plane,mat(0xff7722,.73,true),glows);
     const lights=repeat(root,'Cabin • soft radiance',new T.PlaneGeometry(2,2),mat(0xff791a,.37,true),haze);
-    const smoke=repeat(root,'Chimneys • woodsmoke',new T.PlaneGeometry(1,1),mat(0xb2c6dd,.26),Array.from({length:sites.length*6},()=>new T.Matrix4()));
+    const smoke=repeat(root,'Chimneys • woodsmoke',new T.PlaneGeometry(1,1),mat(0xc4c6d2,.41),Array.from({length:sites.length*6},()=>new T.Matrix4()));
     animations.push(time=>{
-      lights.material.opacity=.325+.024*Math.cos(time*2.3);
+      lights.material.opacity=.414+.035*Math.cos(time*2.3);
       sites.forEach((m,i)=>{
         for(let j=0;j<6;j++){
           const t=(j/6+i*.21+time*.21)%1;
-          smoke.setMatrixAt(i*6+j,m.clone().multiply(move(-1.62+t*t*.96,5.94+t*1.912,-.46+t*.34,0,.395+Math.sin(t*PI)*.711)));
+          smoke.setMatrixAt(i*6+j,m.clone().multiply(move(-1.62+t*t*.96,5.94+t*1.912,-.46+t*.34,0,.589+Math.sin(t*PI)*.951)));
         }
       });
       smoke.instanceMatrix.needsUpdate=true;
@@ -518,6 +518,34 @@
     buildLodges(root,sites,materials);
     const roofSnow=root.getObjectByName('Lodges • snow'),shore=root.getObjectByName('Lakeshore • powder');
     firGrove(root,trees,materials);
+    if(first){
+      // Move the near firs to the far skyline in the cabinet view, keeping
+      // the approved in-rink composition and the same instance budget.
+      const grove=['Firs • bark','Firs • layered sprays'].map(n=>root.getObjectByName(n));
+      const open=trees.map((tr,i)=>{
+        const [x,,z]=tr.elements.slice(12), side=Math.sign(x);
+        if(z>R*.47){
+          const a=Math.acos(Math.min(1,z/R));
+          if(z>R*.8)return move(side*2.26,.1,-R*.924,i*.68,side<0?1.317:1.19);
+          return move(side*(4.83+5.7*(a-.43)),.13,-R*.732-(i%2)*.37,i*.62,1.23+.36*(i%3)/2);
+        }
+        if(z<0 && Math.abs(x)>R*.6)return tr.clone().scale(v(1.04,1.367,1.04));
+        return tr;
+      });
+      let current=false;
+      root.userData.frameGrove=outside=>{
+        if(current===outside)return;
+        current=outside;
+        const contacts=root.getObjectByName('Snow • contact shadows');
+        (outside?open:trees).forEach((tr,i)=>contacts.setMatrixAt(sites.length+i,
+          tr.clone().multiply(move(0,.126,0,0,1.66))));
+        contacts.instanceMatrix.needsUpdate=true;
+        for(const g of grove){
+          (outside?open:trees).forEach((m,i)=>g.setMatrixAt(i,m));
+          g.instanceMatrix.needsUpdate=true;
+        }
+      };
+    }
     pennants(root,materials);
     furnishings(root,sites,materials,r);
     spectators(root,levelConfig,materials,animations);

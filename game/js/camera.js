@@ -102,17 +102,17 @@ class HourglassCameraController {
       look.set(0.0, -0.5, -0.4);
     } else if (mode === 'overview') {
       // Balanced macro studio framing: complete snow-capped hourglass, both plaques with table margin, lantern, books, and crisp upper rink.
-      pos.set(0.0, 12.0, 75.5);
-      look.set(0.0, -5.6, 0.0);
+      pos.set(0.0, 17.6, 129);
+      look.set(0.0, -9.18, 0.0);
     } else if(mode==='drop'){
       const H=this.config.HOURGLASS;
       const p=smoothstep01(((context.dropProgress||0)-.42)/.58);
-      pos.set(0,H.neckY+.58,H.baseRadius*(1.32+.22*p));
-      look.set(0,H.neckY-1.22-5.2*p,0);
+      pos.set(0,H.neckY+4.8-5*p,H.baseRadius*(1.68+.33*p));
+      look.set(0,H.neckY-.64-8.56*p,0);
     } else if (mode === 'flip') {
 
-      pos.set(5, 6.8, 95);
-      look.set(0.0, -2.2, 0.0);
+      pos.set(5, 6.8, 139);
+      look.set(0.0, -6.3, 0.0);
     } else if (mode === 'settle') {
 
       pos.set(3.2, 11.4, 8.8);
@@ -143,17 +143,21 @@ class HourglassCameraController {
   }
 
   evaluateIntroPose(t) {
-    const p0 = new THREE.Vector3(-17, 7, 79);
-    const l0 = new THREE.Vector3(-8, -8, -10);
+    const p0 = new THREE.Vector3(-12, 12, 144);
+    const l0 = new THREE.Vector3(-3, -8, 0);
 
-    const p1 = new THREE.Vector3(11.5, 16.0, 39.0);
-    const l1 = new THREE.Vector3(0, -5.5, 0);
+    const p1 = new THREE.Vector3(0, 13.7, 123);
+    const l1 = new THREE.Vector3(0, -10.6, 0);
 
-    const p2 = new THREE.Vector3(2.4, 9.2, 19.8);
-    const l2 = new THREE.Vector3(0, 0.2, -1.0);
+    const p2 = new THREE.Vector3(0, 4.91, 41.6);
+    const l2 = new THREE.Vector3(0, -5.78, 0);
 
     const p3 = new THREE.Vector3(0, 7.6, 13.8);
     const l3 = new THREE.Vector3(0, -0.35, -1.2);
+    if(this.tour){
+      p3.set(0,6.96,15.38);
+      l3.set(0,.14,-1.28);
+    }
 
     let stage = 1;
     let insideGlass = false;
@@ -162,19 +166,17 @@ class HourglassCameraController {
 
       stage = 1;
       const k = smoothstep01(t / 2.6);
-      lerpVec3(this.currentPos, p0, new THREE.Vector3(-4, 14, 66), k);
+      lerpVec3(this.currentPos, p0, new THREE.Vector3(0, 13.7, 123), k);
       lerpVec3(this.currentLook, l0, l1, k);
       this.glassFogFlash = 0;
     } else if (t < 5.6) {
 
       stage = 2;
-      const k = smoothstep01((t - 2.6) / 3.0);
-      lerpVec3(this.currentPos, new THREE.Vector3(-4, 14, 66), p1, Math.min(k / .55,1));
-      if (k > 0.55) {
-        const k2 = smoothstep01((k - 0.55) / 0.45);
-        lerpVec3(this.currentPos, p1, p2, k2);
-      }
-      lerpVec3(this.currentLook, l1, l2, k);
+      // Pause at the full cabinet, then follow the visible path from
+      // the circular hole down to the narrow waist before entering play.
+      const k = smoothstep01(Math.max(0,(t-3.54)/2.06));
+      lerpVec3(this.currentPos,p1,p2,k);
+      lerpVec3(this.currentLook,l1,l2,k);
       this.glassFogFlash = 0;
     } else if (t < 7.5) {
 
@@ -183,9 +185,9 @@ class HourglassCameraController {
       lerpVec3(this.currentPos, p2, new THREE.Vector3(0.4, 8.2, 15.8), k);
       lerpVec3(this.currentLook, l2, l3, k);
 
-      const distMid = Math.abs(k - 0.45);
-      this.glassFogFlash = Math.max(0, 1 - distMid / 0.38) * 0.72;
-      insideGlass = k >= 0.45;
+      const distMid = Math.abs(k - .933);
+      this.glassFogFlash = Math.max(0, 1 - distMid / .155) * 0.72;
+      insideGlass = k >= .933;
     } else {
 
       stage = 4;

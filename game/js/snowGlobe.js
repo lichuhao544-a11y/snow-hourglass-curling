@@ -34,35 +34,7 @@
     });
   }
 
-  /* Procedural hammered aged-bronze patina texture with rubbed antique gold highlights. */
-  function agedBronzeAtlas(){
-    const tex=paint(512,512,(ctx,r,w,h)=>{
-      const g=ctx.createLinearGradient(0,0,w,h);
-      g.addColorStop(0,'#4f3b26');g.addColorStop(.5,'#382819');g.addColorStop(1,'#4a3622');
-      ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
-      // Hammered metal pits and warm rubbed bronze flecks.
-      for(let i=0;i<9500;i++){
-        const x=r()*w,y=r()*h,rad=.8+r()*3.4;
-        const pick=r();
-        ctx.fillStyle=pick<.42?'rgba(20,13,8,.34)':pick<.76?'rgba(154,116,64,.24)':'rgba(218,176,106,.26)';
-        ctx.beginPath();ctx.arc(x,y,rad,0,TAU);ctx.fill();
-      }
-      // Fine lathe turning striations.
-      for(let y=0;y<h;y+=3){
-        ctx.fillStyle=r()>.5?'rgba(225,185,112,.06)':'rgba(15,10,6,.10)';
-        ctx.fillRect(0,y,w,1.5);
-      }
-      // Subtle verdigris / antique dark oxidation streaks.
-      for(let i=0;i<180;i++){
-        ctx.fillStyle='rgba(46,54,48,.12)';
-        ctx.fillRect(r()*w,r()*h,6+r()*24,2+r()*6);
-      }
-    });
-    tex.wrapS=tex.wrapT=T.RepeatWrapping;
-    return tex;
-  }
-
-  /* Macro crystalline snow texture for the snow-draped cap and lower powder drift. */
+  /* Fine, seeded crystals break up the broad snow surfaces. */
   function crystalSnowTex(){
     const tex=paint(512,512,(ctx,r,w,h)=>{
       ctx.fillStyle='#dfe9f5';ctx.fillRect(0,0,w,h);
@@ -78,349 +50,262 @@
     return tex;
   }
 
-  /* Sculpted continuous snow blanket on the bronze crown plus smooth drifted snow skirt along the base step. */
-  function addFrameSnow(root, snowMat){
-    // Top cap fluffy undulating snow blanket (compact segment budget).
-    const capGeo=new T.CylinderGeometry(R*.95,R*1.035,1.45,48,4,false);
-    const p=capGeo.attributes.position;
-    for(let i=0;i<p.count;i++){
-      const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
-      const rad=Math.hypot(x,z), ang=Math.atan2(z,x);
-      const u=Math.min(1,rad/(R*1.035));
-      if(y>0){
-        const dome=1.42*(1-u*u*.52);
-        const puffs=.36*Math.sin(ang*6+rad*.32)+.26*Math.cos(ang*11-rad*.44)+.18*Math.sin(x*.38)*Math.cos(z*.38);
-        const overhang=u>.85?-.42*Math.pow((u-.85)/.15,1.6):0;
-        p.setY(i,.28+dome+puffs*(.35+.65*u)+overhang);
-      }else{
-        const lip=.14*Math.sin(ang*9)+.10*Math.cos(ang*15);
-        p.setY(i,-.24+lip*u);
+  // Two turnings on each side share the same profile. The back pair sits
+  // close to the front pair so there are no posts behind the falling snow.
+  function castMetal(light=false){
+    return new T.ShaderMaterial({
+      uniforms:{gold:{value:light?1:.0}},
+      vertexShader:`
+        varying vec3 N, V, local;
+        void main(){
+          vec4 p=vec4(position,1.);
+          vec3 n=normal;
+          #ifdef USE_INSTANCING
+          p=instanceMatrix*p;
+          n=mat3(instanceMatrix)*n;
+          #endif
+          local=p.xyz;
+          N=normalize(mat3(modelMatrix)*n);
+          vec4 w=modelMatrix*p;
+          V=cameraPosition-w.xyz;
+          gl_Position=projectionMatrix*viewMatrix*w;
+        }`,
+      fragmentShader:`
+        varying vec3 N,V,local;
+        uniform float gold;
+        float hash(vec3 p){
+          p=fract(p*.1031);
+          p+=dot(p,p.yzx+33.33);
+          return fract((p.x+p.y)*p.z);
+        }
+        float noise(vec3 p){
+          vec3 a=floor(p),u=fract(p);u=u*u*(3.-2.*u);
+          vec3 d=vec3(1,0,0);
+          return mix(mix(mix(hash(a),hash(a+d),u.x),mix(hash(a+d.yxy),hash(a+d+d.yxy),u.x),u.y),
+            mix(mix(hash(a+d.yyx),hash(a+d+d.yyx),u.x),mix(hash(a+d.yxy+d.yyx),hash(a+1.),u.x),u.y),u.z);
+        }
+        void main(){
+          vec3 n=normalize(N),v=normalize(V);
+          float g=noise(local*5.8),p=noise(local*1.29);
+          float grit=.67*noise(local*4.8)+.33*hash(floor(local*11.));
+          float wear=smoothstep(.47,.87,g*.62+grit*.24+p*.27);
+          n=normalize(n+vec3(.063*(g-.5),.072*(grit-.5),.021*(p-.5)));
+          vec3 r=reflect(-v,n);
+          float burnish=abs(n.y);
+          float edge=pow(1.-max(0.,dot(n,v)),2.);
+          float side=pow(abs(n.x),4.);
+          float soft=.61+.29*p+.29*n.y+.16*n.x;
+          float strip=pow(max(0.,dot(r,normalize(vec3(-.84,.31,-.28)))),14.)
+            +.87*pow(max(0.,dot(r,normalize(vec3(.94,.12,-.35)))),17.);
+          float key=pow(max(0.,dot(r,normalize(vec3(.67,.48,.41)))),6.);
+          float band=smoothstep(.29,.59,burnish)*(1.-smoothstep(.65,.97,burnish));
+          float lathe=.013*sin(local.y*26.+.38*g);
+          vec3 base=mix(vec3(.129,.082,.062),vec3(.483,.299,.169),gold);
+          vec3 c=base*(soft+lathe+.19*(grit-.5)) + vec3(.97,.622,.30)*
+             ((.057+gold*.12)*side+.11*band+.068*edge+wear*(.08+.21*side)+.255*strip);
+          c+=vec3(.35,.30,.253)*key+vec3(.145,.124,.102)*max(n.y,0.);
+          c+=vec3(.97,.72,.45)*pow(grit,13.)*wear*.52;
+          gl_FragColor=vec4(c,1.);
+        }`
+    });
+  }
+
+  function cabinet(root,snowMat){
+    const metal=castMetal(),gilt=castMetal(true);
+    const bottom=lathe([[0,-3.598],[R*1.084,-3.598],[R*1.12,-3.37],[R*1.12,-2.1],
+      [R*1.108,-1.94],[R*1.057,-1.78],[R*1.025,-1.47],[R*.998,.24],[R*.988,.41],[0,.41]],80);
+    const crown=lathe([[0,-.18],[R*.956,-.18],[R*.994,-.01],[R*1.011,.18],
+      [R*1.011,1.27],[R*.996,1.45],[R*.961,1.56],[R*.92,1.68],[0,1.68]],80);
+    place(root,'Cast bronze plinth',bottom,metal,0,floor);
+    place(root,'Cast bronze crown',crown,metal,0,top);
+    repeat(root,'Rubbed brass mouldings',new T.TorusGeometry(R,.096,4,80).rotateX(PI/2),gilt,
+      [[floor-1.98,1.11],[floor+.29,1.001],[top+.157,1.012],[top+1.275,1.011],[top+1.598,.965]].map(([y,s])=>move(0,y,0,0,s)));
+    const spots=[];
+    for(const x of [-1,1])for(const z of [-1,1])spots.push(move(x*R*.908,0,z*R*.059));
+    const shaft=lathe([[1.99,floor+.18],[1.98,floor+.79],[1.68,floor+2.51],[1.46,floor+2.83],
+      [1.22,floor+3.23],[1.05,floor+4.91],[.984,neck-6],[1.03,neck-4.91],[1.12,neck-4.32],
+      [1.12,neck-3.21],[.99,neck-2.96],[.955,top-8.63],[1.05,top-7.9],[1.21,top-7.51],
+      [1.21,top-6.26],[.88,top-5.84],[.93,top-3.33],[1.24,top-2.8],[1.41,top-1.19],
+      [1.82,top-.84],[1.85,top+.08]],24);
+    repeat(root,'Turned bronze pillars',shaft,metal,spots);
+    const trim=parts();
+    for(const [r,y] of [[1.64,floor+2.89],[1.26,floor+3.65],[1.24,neck-4.66],[1.255,neck-3.42],
+      [1.25,top-7.68],[1.284,top-6.91],[1.28,top-6.27],[1.232,top-3.03],[1.814,top-.85]]){
+      trim.add(lathe([[r*.71,-.34],[r,-.173],[r+.023,.115],[r*.9,.25],[r*.7,.36]],16).translate(0,y,0),0xffffff);
+    }
+    repeat(root,'Turned collars',trim.build(),gilt,spots);
+    repeat(root,'Finials',new T.SphereGeometry(.89,14,9),metal,spots.map(m=>m.clone().setPosition(m.elements[12],top+2.341,m.elements[14])));
+    const rand=seeded(105);
+    const facets=[];
+    function blanket(name,base,inner,outer,thick){
+      const pts=[],idx=[],n=94,rows=7;
+      for(let i=0;i<=rows;i++)for(let j=0;j<n;j++){
+        const u=i/rows,a=TAU*j/n;
+        const r=(inner+(outer-inner)*u)*(1+.012*Math.sin(9*a)+.007*Math.cos(17*a)+.008*rand());
+        const f=inner?Math.sin(u*PI):Math.sqrt(1-u*u);
+        const h=f*thick*(.79+.127*Math.sin(5*a+2*u)+.188*Math.sin(9*a-6*u)+rand()*.219)+.26*rand()-.24;
+        const x=r*Math.cos(a),z=r*Math.sin(a);
+        pts.push(x,h,z);
+        if(i){
+          const k=i*n+j,b=i*n+(j+1)%n;
+          idx.push(k-n,b,k,k-n,b-n,b);
+        }
+      }
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+      geo.setAttribute('uv',new T.Float32BufferAttribute(pts.filter((_,i)=>i%3!==1).map(x=>x/14),2));
+      const shades=[];
+      for(let i=0;i<pts.length;i+=3){
+        const x=pts[i],z=pts[i+2];
+        const k=.67+pts[i+1]*.149+.123*rand()+Math.sin(2.74*x+z)*.052
+            -(inner?.39*Math.exp(-Math.abs(Math.hypot(x,z)-R*.795)):0);
+        shades.push(k,k,k);
+      }
+      geo.setAttribute('color',new T.Float32BufferAttribute(shades,3));
+      geo.setIndex(idx);geo.computeVertexNormals();
+      place(root,name,geo,snowMat,0,base);
+      for(let i=0;i<1800;i++){
+        const k=Math.floor(rand()*(pts.length/3))*3;
+        facets.push(pts[k]+rand()*.61-.3,base+pts[k+1]+rand()*.18,pts[k+2]+rand()*.63-.31);
       }
     }
-    capGeo.computeVertexNormals();
-    const cap=place(root,'Crown snow cap',capGeo,snowMat,0,top+1.72,0);
-    cap.receiveShadow=false;
-
-    // Continuous sculpted snow collar nestled smoothly along the upper plinth step.
-    const skirtGeo=new T.RingGeometry(R*.80,R*1.08,64,5);
-    skirtGeo.rotateX(-PI/2);
-    const sp=skirtGeo.attributes.position;
-    for(let i=0;i<sp.count;i++){
-      const x=sp.getX(i), z=sp.getZ(i);
-      const rad=Math.hypot(x,z), ang=Math.atan2(x,z);
-      const u=Math.max(0,Math.min(1,(rad-R*.80)/(R*.28)));
-      const arch=Math.sin(u*PI);
-      const frontGap=Math.abs(ang)<.36 ? Math.pow(Math.abs(ang)/.36,2.0) : 1.0;
-      const waves=.66+.20*Math.sin(ang*5+1.1)+.14*Math.cos(ang*11-.6)+.08*Math.sin(ang*17);
-      const h=arch*waves*frontGap*.98;
-      sp.setY(i, -.02+h);
-    }
-    skirtGeo.computeVertexNormals();
-    const skirt=place(root,'Base snow skirt',skirtGeo,snowMat,0,floor-.08,0);
-    skirt.receiveShadow=false;
+    blanket('Crown snow cap',top+1.67,0,R*.968,2.13);
+    blanket('Base snow skirt',floor+.48,R*.712,R*.986,1.04);
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(facets,3));
+    const frost=new T.Points(geo,new T.PointsMaterial({map:softSprite(),color:0xf4f6ff,size:.59,opacity:.75,transparent:true,depthWrite:false}));
+    root.add(frost);
   }
 
-  /* Heavy cast antique-bronze stepped base, top crown and four turned wrought-bronze pillars. */
-  function cabinet(root, snowMat){
-    const patina=agedBronzeAtlas();
-    const bronze=new T.MeshPhongMaterial({
-      color:color(0x8c6d46),map:patina,shininess:46,specular:0x8f7148
-    });
-    const rubbedBrass=new T.MeshPhongMaterial({
-      color:color(0xd8a85e),map:patina,shininess:68,specular:0xffe2a4
-    });
-
-    // Broad stepped cast-bronze bottom plinth matching the reference silhouette.
-    const bottom=lathe([
-      [0,-3.55],[R*1.08,-3.55],[R*1.125,-3.38],[R*1.125,-3.08],[R*1.09,-2.88],
-      [R*1.065,-2.52],[R*1.055,-1.28],[R*1.085,-.94],[R*1.085,-.58],
-      [R*1.035,-.24],[R*.95,-.05],[0,-.05]
-    ],64);
-    // Thick cast-bronze upper crown rim with beveled molding.
-    const crown=lathe([
-      [0,-.08],[R*.96,-.08],[R*1.06,.16],[R*1.085,.56],[R*1.085,1.02],
-      [R*1.045,1.38],[R*.98,1.62],[0,1.66]
-    ],64);
-    place(root,'Cast bronze plinth',bottom,bronze,0,floor);
-    place(root,'Cast bronze crown',crown,bronze,0,top);
-
-    // Highlighted rubbed-gold bevel rings around base and crown.
-    const rimRing=new T.TorusGeometry(R,.14,8,64).rotateX(PI/2);
-    repeat(root,'Rubbed brass mouldings',rimRing,rubbedBrass,[
-      [floor-3.22,1.118],[floor-2.66,1.072],[floor-.74,1.082],[floor-.22,1.036],
-      [top+.34,1.078],[top+1.06,1.078]
-    ].map(([y,s])=>move(0,y,0,0,s)));
-
-    // Engraved bronze laurel / scroll band encircling the plinth wall.
-    const band=parts();
-    for(let i=0;i<64;i++){
-      const a=(i/64)*TAU;
-      band.add(new T.TorusGeometry(.44,.075,4,10).scale(1.45,.72,1)
-        .translate(0,0,R*1.062).rotateY(a).translate(0,floor-1.88,0),0xc99a52);
-      band.add(new T.OctahedronGeometry(.20).scale(.85,1.45,.62)
-        .translate(0,floor-1.88,R*1.066).rotateY(a),0xe6ba70);
+  function crystal(root,snowMat){
+    // Cubic meridians meet with a vertical tangent at the waist and the
+    // widest parts of each bell. The rink is fully inside the upper wall.
+    const waist=H.neckRadius*.78,wide=H.bulbRadius*.898;
+    const profile=[[wide*.924,floor+.08]];
+    function arc(b,c,d,n){
+      const a=profile.at(-1);
+      for(let i=1;i<=n;i++){
+        const t=i/n,u=1-t;
+        profile.push([0,1].map(k=>a[k]*u*u*u+3*b[k]*u*u*t+3*c[k]*u*t*t+d[k]*t*t*t));
+      }
     }
-    place(root,'Engraved plinth filigree',band.build(),new T.MeshPhongMaterial({
-      vertexColors:true,shininess:42,specular:0xf0c97a
-    }));
-
-    // Four turned wrought-bronze pillars positioned wide to frame the glass symmetrically like the reference.
-    const pillarAngles=[PI*.405,-PI*.405,PI*.76,-PI*.76];
-    const locations=pillarAngles.map(a=>move(Math.sin(a)*(R-.42),0,Math.cos(a)*(R-.42),a));
-
-    const colSpan=top-floor;
-    const pPts=[];
-    const addPt=(r,y)=>pPts.push([r,y]);
-    // Stepped bottom pedestal & lower baluster.
-    addPt(1.36,floor-.02); addPt(1.36,floor+.38); addPt(1.16,floor+.62); addPt(1.24,floor+.96);
-    addPt(.88,floor+1.35); addPt(.76,floor+2.1);
-    // Waist rings aligned with the hourglass neck.
-    addPt(.72,neck-2.6); addPt(1.06,neck-2.15); addPt(.84,neck-1.7);
-    addPt(1.24,neck-.92); addPt(.98,neck-.35); addPt(1.12,neck); addPt(.98,neck+.35); addPt(1.24,neck+.92);
-    addPt(.84,neck+1.7); addPt(1.06,neck+2.15); addPt(.70,neck+2.6);
-    // Slender upper shaft rising cleanly to the upper crown collar.
-    addPt(.66,top-2.8); addPt(.92,top-1.95); addPt(.78,top-1.35);
-    addPt(1.18,top-.82); addPt(1.32,top-.42); addPt(1.32,top+.06);
-
-    const baluster=lathe(pPts,20);
-    repeat(root,'Turned bronze pillars',baluster,bronze,locations);
-
-    // Finial ball knobs crowning the top lid above each pillar (reference silhouette detail).
-    const finial=parts();
-    finial.add(new T.CylinderGeometry(.68,.95,.46,16).translate(0,top+1.72,0),0x9c7642);
-    finial.add(new T.SphereGeometry(.66,14,10).translate(0,top+2.26,0),0xc89a56);
-    finial.add(new T.TorusGeometry(.96,.12,6,16).rotateX(PI/2).translate(0,neck-.92,0),0xd9ad62);
-    finial.add(new T.TorusGeometry(.96,.12,6,16).rotateX(PI/2).translate(0,neck+.92,0),0xd9ad62);
-    finial.add(new T.TorusGeometry(1.14,.11,6,16).rotateX(PI/2).translate(0,floor+.65,0),0xc89a56);
-    finial.add(new T.TorusGeometry(1.12,.11,6,16).rotateX(PI/2).translate(0,top-.78,0),0xc89a56);
-    repeat(root,'Pillar bronze rings & finials',finial.build(),new T.MeshPhongMaterial({
-      vertexColors:true,shininess:58,specular:0xffe09c
-    }),locations);
-
-    addFrameSnow(root, snowMat);
-    void colSpan;
-  }
-
-  /* Blown double-bulb crystal glass, three-stage center-hole snow cascade and peaked crystalline snowdrift. */
-  function crystal(root, snowMat){
-    // Smooth blown-glass spline: snug spherical upper dome monotonically tapering into the bronze lid, slender waist, full lower bulb.
-    const waistR=Math.max(S.holeVisualRadius*1.42, 0.96);
-    const curvePts=[
-      [R*.84, floor-.02],
-      [R*.91, floor+2.1],
-      [R*.92, floor+5.0],
-      [R*.82, floor+7.8],
-      [R*.50, neck-3.0],
-      [waistR*1.65, neck-1.15],
-      [waistR, neck],
-      [waistR*1.75, neck+1.15],
-      [R*.52, neck+2.9],
-      [H.villageRadius+.48, -.4],
-      [H.villageRadius+1.25, 2.8],
-      [H.villageRadius+1.45, 6.2],
-      [H.villageRadius+.65, 9.6],
-      [H.villageRadius*.86, 12.2],
-      [H.villageRadius*.74, top+.02],
-    ].map(([r,y])=>new T.Vector2(r,y));
-    const spline=new T.SplineCurve(curvePts);
-    const profile=spline.getPoints(64).map(v=>[Math.max(waistR*.96,v.x),v.y]);
-    const geo=lathe(profile,56);
-    const glass=createHourglassGlassMaterial();
+    arc([wide*.953,floor+1.2],[wide,floor+3.5],[wide,floor+6.2],6);
+    arc([wide,neck-3.28],[waist,neck-2.72],[waist,neck],17);
+    arc([waist,neck+1.67],[H.villageRadius-.06,-3.86],[wide,.57],15);
+    arc([wide+.46,2.03],[wide+.53,3.01],[wide+.53,4.11],4);
+    arc([wide+.27,9.22],[wide-1.83,13.68],[wide-5.86,top+.05],11);
+    const geo=lathe(profile,64);
+    const glass=createHourglassGlassMaterial(neck);
     glass.side=T.FrontSide;
     const shell=place(root,'Hand-blown glass',geo,glass);
     shell.renderOrder=9;
-
-    const inner=glass.clone();
-    inner.side=T.BackSide;
+    const inner=glass.clone();inner.side=T.BackSide;
     inner.uniforms.uFrostAmount.value=.03;
-    place(root,'Inner glass rim',geo,inner).renderOrder=6;
+    const back=place(root,'Inner glass rim',geo,inner);back.renderOrder=5;
 
-    // Peaked fluffy lower snowdrift filling snugly to the lower glass wall; matches equipment.js placeStone surface contract.
-    const moundMaxR=R*.885;
-    const moundPeak=8.9;
+    // A permanent bed of packed powder receives the snow from this end.
+    // Geometry, stone landings and the particle collision all use this surface.
+    const moundMaxR=wide*.934,moundPeak=12.06;
     const moundSurface=(x,z)=>{
-      const d=Math.hypot(x,z);
-      const u=Math.min(1,d/moundMaxR);
-      const cone=moundPeak*Math.pow(1-u,1.34);
-      const bank=.65*(1-u*u);
-      const micro=.22*Math.sin(x*1.12)*Math.cos(z*.92)+.09*Math.cos(x*2.4+z*2.1);
-      return Math.max(0, cone + bank + micro*(1-u*.7));
+      const u=Math.min(1,Math.hypot(x,z)/moundMaxR);
+      const crest=Math.sqrt(u*u+.0016)-.04;
+      const rough=(.23*Math.sin(x*.91+z*.56)*Math.cos(z*1.26)+.105*Math.sin(x*2.71-z*1.717)
+        +.118*Math.cos(z*2.32+x*1.88))*Math.min(1,u*12);
+      return Math.max(0,moundPeak*Math.pow(Math.max(0,1-crest*1.036),1.134)+rough*(1-u));
     };
-
-    const moundGeo=new T.PlaneGeometry(moundMaxR*2,moundMaxR*2,40,40).rotateX(-PI/2);
+    const moundGeo=new T.PlaneGeometry(2,2,44,44).rotateX(-PI/2);
     const mp=moundGeo.attributes.position;
     for(let i=0;i<mp.count;i++){
-      let x=mp.getX(i), z=mp.getZ(i);
-      const d=Math.hypot(x,z);
-      if(d>moundMaxR){
-        const k=moundMaxR/d;
-        x*=k; z*=k;
-      }
-      mp.setXYZ(i, x, moundSurface(x,z), z);
+      const a=mp.getX(i),b=mp.getZ(i);
+      const x=moundMaxR*a*Math.sqrt(1-.5*b*b),z=moundMaxR*b*Math.sqrt(1-.5*a*a);
+      mp.setXYZ(i,x,moundSurface(x,z),z);
     }
     moundGeo.computeVertexNormals();
-    const mound=place(root,'Lower snowdrift',moundGeo,new T.MeshPhongMaterial({
-      color:0xf2f7fd,emissive:0x1b2736,map:snowMat.map,shininess:18,specular:0xa8c5e3
-    }),0,floor+.22,0);
-    // Keep upper village tree shadows from bleeding downward through the ice deck onto the lower drift.
-    mound.receiveShadow=false;
+    const mound=place(root,'Lower snowdrift',moundGeo,new T.ShaderMaterial({
+      vertexShader:`varying vec3 p,n;
+        void main(){p=position;n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec3 p,n;
+        float grain(vec3 q){q=fract(q*.1031);q+=dot(q,q.zyx+33.33);return fract((q.x+q.y)*q.z);}
+        void main(){
+          vec3 N=normalize(n);
+          float g=grain(floor(p*7.6)),f=grain(floor(p*3.67));
+          float dust=pow(g,21.)*.174+pow(f,8.)*.079;
+          float key=dot(N,normalize(vec3(-.62,.72,.32)));
+          float v=.39+.26*key+.16*smoothstep(0.,12.,p.y)+.069*g+.046*(f-.5);
+          vec3 c=mix(vec3(.69,.733,.876),vec3(1.,.95,.916),smoothstep(.2,1.,key))*v;
+          c+=vec3(.18,.105,.054)*pow(abs(p.x)/16.,2.)+vec3(dust);
+          gl_FragColor=vec4(c,1.);
+        }`
+    }),0,floor+.54,0);
     mound.userData.surface=moundSurface;
-
-    const plate=place(root,'Lower glass bed',new T.CylinderGeometry(R*.89,R*.90,.36,48),
-      new T.MeshPhongMaterial({color:0xb8cbe0,emissive:0x16202c,shininess:14}),0,floor+.10);
-    plate.receiveShadow=false;
-
-    /* Three-stage center-hole snow cascade:
-       1. Rim feed: snow grains slide radially inward into the central rink hole at (0,0)
-       2. Center fall stream: dense core + feathery outer grains falling straight from (0,0) through the waist
-       3. Peak splash: soft powder mist puffing off the lower snow cone apex */
-    const rand=seeded(812);
-    const flakeMap=softSprite();
-
-    // Stage 1: Rim feed around (0,0) rink hole.
-    const rimCount=240;
-    const rimGeo=new T.BufferGeometry();
-    const rimPos=new Float32Array(rimCount*3);
-    const rimPhase=new Float32Array(rimCount);
-    const rimAng=new Float32Array(rimCount);
-    for(let i=0;i<rimCount;i++){
-      rimPhase[i]=rand();
-      rimAng[i]=rand()*TAU;
+    const rand=seeded(812),spray=[];
+    for(let i=0;i<4200;i++){
+      const a=rand()*TAU,r=moundMaxR*Math.pow(rand(),.72),x=r*Math.cos(a),z=r*Math.sin(a);
+      spray.push(x,moundSurface(x,z)+rand()*.18,z);
     }
-    rimGeo.setAttribute('position',new T.BufferAttribute(rimPos,3));
-    const rimMat=new T.PointsMaterial({
-      color:0xf6fbff,map:flakeMap,size:.24,transparent:true,depthWrite:false,opacity:.84
-    });
-    const rimFeed=new T.Points(rimGeo,rimMat);
-    rimFeed.name='Hole rim snow feed';
-    rimFeed.renderOrder=7;
-    root.add(rimFeed);
+    const grains=new T.BufferGeometry();
+    grains.setAttribute('position',new T.Float32BufferAttribute(spray,3));
+    mound.add(new T.Points(grains,new T.PointsMaterial({color:0xfaeff3,map:softSprite(),size:.394,opacity:.314,transparent:true,depthWrite:false})));
 
-    // Stage 2: Center fall stream from rink hole y=0 down through neck to the snowdrift peak.
-    const fallCount=1150;
-    const fallGeo=new T.BufferGeometry();
-    const fallPos=new Float32Array(fallCount*3);
-    const fallData=[];
-    for(let i=0;i<fallCount;i++){
-      const core=i<720;
-      const ang=rand()*TAU;
-      const spread=core ? Math.pow(rand(),1.4)*S.holeVisualRadius*.48 : S.holeVisualRadius*(.35+rand()*.65);
-      fallData.push({
-        ang,
-        spread,
-        phase:rand(),
-        speed:.55+rand()*.55,
-        swirl:(rand()-.5)*1.2,
-        core
-      });
-    }
-    fallGeo.setAttribute('position',new T.BufferAttribute(fallPos,3));
-    const fallMat=new T.PointsMaterial({
-      color:0xf7fbff,map:flakeMap,size:.34,transparent:true,depthWrite:false,opacity:.92
-    });
-    const stream=new T.Points(fallGeo,fallMat);
-    stream.name='Center hole snow cascade';
-    stream.renderOrder=7;
-    root.add(stream);
-
-    // Stage 3: Apex splash mist where the falling stream hits the lower snow cone.
-    const splashCount=160;
-    const splashGeo=new T.BufferGeometry();
-    const splashPos=new Float32Array(splashCount*3);
-    const splashMeta=[];
-    for(let i=0;i<splashCount;i++){
-      splashMeta.push({
-        ang:rand()*TAU,
-        phase:rand(),
-        reach:.65+rand()*2.4,
-        arc:.45+rand()*1.1
-      });
-    }
-    splashGeo.setAttribute('position',new T.BufferAttribute(splashPos,3));
-    const splashMat=new T.PointsMaterial({
-      color:0xf2f8ff,map:flakeMap,size:.28,transparent:true,depthWrite:false,opacity:.68
-    });
-    const splash=new T.Points(splashGeo,splashMat);
-    splash.name='Snowdrift apex splash';
-    splash.renderOrder=7;
-    root.add(splash);
-
-    let flowIntensity=1.0;
-    let flowSurge=false;
-
-    function setSnowFlow(level, chimeSurge, flipping){
-      flowIntensity=flipping ? 1.15 : Math.max(0,Math.min(1,level));
-      flowSurge=chimeSurge;
-      const active=flowIntensity>.006 || flipping;
-      stream.visible=active;
-      rimFeed.visible=active && !flipping;
-      splash.visible=active && !flipping;
-      const op=chimeSurge ? .98 : .48 + flowIntensity*.46;
-      fallMat.opacity=op;
-      rimMat.opacity=.32 + flowIntensity*.54;
-      splashMat.opacity=.28 + flowIntensity*.42;
-    }
-
-    function animate(t, flipping){
-      const apexY=mound.position.y + mound.scale.y * moundPeak;
-      const dropSpan=Math.max(4.0, -apexY + 0.15);
-      const speedMult=(flowSurge ? 1.75 : 1.0) * (flipping ? -1.45 : 1.0);
-      const widthScale=flipping ? 1.25 : (.42 + flowIntensity*.68);
-
-      // Update Stage 1: radial snow feed into the central rink hole (0,0).
-      if(rimFeed.visible){
-        for(let i=0;i<rimCount;i++){
-          const p=((rimPhase[i]+t*.42)%1);
-          const rad=S.holeVisualRadius*(1.75 - 1.55*p);
-          const a=rimAng[i]+p*.65;
-          const y=p<.76 ? .04*(1-p) : -.28*((p-.76)/.24);
-          rimPos[i*3]=Math.cos(a)*rad;
-          rimPos[i*3+1]=y;
-          rimPos[i*3+2]=Math.sin(a)*rad;
-        }
-        rimGeo.attributes.position.needsUpdate=true;
-      }
-
-      // Update Stage 2: vertical stream strictly aligned with (0,0) center hole -> neck -> lower drift apex.
-      if(stream.visible){
-        for(let i=0;i<fallCount;i++){
-          const d=fallData[i];
-          const raw=(d.phase + t*d.speed*speedMult*.48)%1;
-          const u=raw<0 ? raw+1 : raw; // 0 at center hole (y=0), 1 at lower snowdrift peak
-          const y= -u*dropSpan;
-          // Pinch tightly at the glass waist (near neck) and fan subtly as grains enter the lower bulb.
-          const waistDist=Math.abs(y-neck)/Math.max(1,Math.abs(neck));
-          const pinch=d.core ? (.36 + .64*Math.min(1,waistDist)) : (.55 + .85*Math.pow(u,1.35));
-          const r=d.spread*pinch*widthScale;
-          const a=d.ang + d.swirl*u*1.8;
-          fallPos[i*3]=Math.cos(a)*r;
-          fallPos[i*3+1]=y;
-          fallPos[i*3+2]=Math.sin(a)*r;
-        }
-        fallGeo.attributes.position.needsUpdate=true;
-      }
-
-      // Update Stage 3: powder mist splashing off the lower snowdrift peak.
-      if(splash.visible){
-        for(let i=0;i<splashCount;i++){
-          const m=splashMeta[i];
-          const u=(m.phase + t*.85)%1;
-          const r=m.reach*u;
-          const y=apexY + Math.sin(u*PI)*m.arc - u*u*1.45;
-          splashPos[i*3]=Math.cos(m.ang)*r;
-          splashPos[i*3+1]=y;
-          splashPos[i*3+2]=Math.sin(m.ang)*r;
-        }
-        splashGeo.attributes.position.needsUpdate=true;
-      }
-    }
-
-    animate(0,false);
-    return {
-      glassMesh:shell,glassMat:glass,
-      neckStream:stream,neckStreamMat:fallMat,
-      lowerSnowMound:mound,setSnowFlow,animate
+    // One continuous path from the central aperture through the waist.
+    // Each grain starts inside the brass lip, accelerates, then settles at
+    // its own local surface height. There are no emitters under the deck.
+    const rim=S.holeVisualRadius, count=1060;
+    const cloud=new T.BufferGeometry(), xyz=new Float32Array(count*3);
+    const data=Array.from({length:count},()=>[rand(),rand()*TAU,rand(),rand()]);
+    cloud.setAttribute('position',new T.BufferAttribute(xyz,3));
+    const fallMat=new T.PointsMaterial({size:.622,map:softSprite(),transparent:true,depthWrite:false,
+      color:0xfffbf5,opacity:.94});
+    // Resolve individual flecks against the dark opening, then let the
+    // grains catch the lantern as they emerge below the pinch.
+    fallMat.onBeforeCompile=shader=>{
+      shader.vertexShader=shader.vertexShader.replace('#include <logdepthbuf_vertex>',
+        'gl_PointSize*=mix(.32,1.5,smoothstep(-.12,8.2,-position.y));\n#include <logdepthbuf_vertex>');
     };
+    const stream=new T.Points(cloud,fallMat);
+    stream.name='Center hole snow cascade';stream.renderOrder=7;stream.frustumCulled=false;root.add(stream);
+    let scale=1,rate=1,time=0,last,clockRate=1;
+    function setSnowFlow(level,surge,flip){
+      scale=.66+.34*level;
+      rate=surge?clockRate:1;
+      stream.visible=level>0 || flip;
+      cloud.setDrawRange(0,Math.floor(count*(surge||flip?1:.61+.33*level)));
+      mound.scale.y=.781+.219*(1-level);
+    }
+    function animate(t,flip){
+      if(last==null)time=t;
+      time+=Math.max(0,Math.min(.068,t-(last??t)))*rate*(flip?-1:1);
+      last=t;
+      if(!stream.visible)return;
+      const yTop=H.upperDeckY,yPeak=mound.position.y+mound.scale.y*moundPeak;
+      const pinch=(yTop-neck)/(yTop-yPeak);
+      for(let i=0;i<count;i++){
+        const [p,a,b,d]=data[i],u=(p+time*(.58+d*.20))%1;
+        const phase=u<0?1+u:u;
+        const entry=.047;
+        const travel=Math.max(0,(phase-entry)/(1-entry));
+        const f=travel*.54+travel*travel*.46;
+        // As grains approach the neck they converge, then disperse slightly.
+        const below=Math.max(0,(f-pinch)/(1-pinch));
+        const width=rim*(.61+.35*Math.max(0,1-f/pinch)+below*below*(b>.86?2.13:.45));
+        const r=width*scale*Math.pow(b,1.24);
+        if(phase<entry){
+          const v=phase/entry;
+          const feed=rim*(1.31+d*.24)*(1-v)+r*v;
+          const angle=a-.24*(1-v);
+          xyz[i*3]=feed*Math.cos(angle);
+          xyz[i*3+1]=yTop+.049*(1-v)+.084*Math.sin(PI*v);
+          xyz[i*3+2]=feed*Math.sin(angle);
+          continue;
+        }
+        const x=r*Math.cos(a+f),z=r*Math.sin(a+f);
+        const landing=mound.position.y+mound.scale.y*moundSurface(x,z);
+        xyz[i*3]=x;xyz[i*3+1]=yTop+(landing-yTop)*f;xyz[i*3+2]=z;
+      }
+      cloud.attributes.position.needsUpdate=true;
+    }
+    setSnowFlow(1,false,false);animate(0,false);
+    return {glassMesh:shell,glassBack:back,glassMat:glass,neckStream:stream,neckStreamMat:fallMat,lowerSnowMound:mound,setSnowFlow,animate,setClockRate(n){clockRate=n;}};
   }
 
   function buildHourglass(scene){
@@ -432,7 +317,7 @@
 
     const snowTex=crystalSnowTex();
     const snowMat=new T.MeshPhongMaterial({
-      color:0xf0f6fd,map:snowTex,shininess:14,specular:0x7e9ec2
+      vertexColors:true,color:0xf0f6fd,map:snowTex,shininess:14,specular:0x7e9ec2
     });
 
     cabinet(frame, snowMat);
@@ -440,24 +325,29 @@
     // Ornate double-tier front escutcheon raised cleanly on the stepped bronze plinth so both plaques sit comfortably in frame.
     const plaqueGroup=new T.Group();
     plaqueGroup.name='Front Plaque Assembly';
-    plaqueGroup.position.set(0, floor+.42, R*1.125);
-    plaqueGroup.rotation.x=-.15;
+    plaqueGroup.position.set(0, H.plaqueY, R*1.098);
+    plaqueGroup.rotation.x=-.22;
+    plaqueGroup.scale.set(1.35,1.38,1);
     frame.add(plaqueGroup);
 
     const setting=parts();
-    // Main cast-bronze plaque frame with beveled molding and four brass rivets.
-    setting.beam(0,0,0,16.8,4.68,.46,0xa57c41,0,0,false);
-    setting.beam(0,0,-.54,17.4,4.95,.98,0x332215,0,0,false);
-    for(const x of [-8.08,8.08])for(const y of [-2.02,2.02]){
-      setting.round(x,y,.25,.21,.15,0xf2cb7c,PI/2);
+    // Clip each brass corner and its insert to the same octagonal outline.
+    function plateFace(w,h,cut,depth=0){
+      const path=new T.Shape(),x=w/2,y=h/2;
+      path.moveTo(-x+cut,-y);path.lineTo(x-cut,-y);path.lineTo(x,-y+cut);
+      path.lineTo(x,y-cut);path.lineTo(x-cut,y);path.lineTo(-x+cut,y);
+      path.lineTo(-x,y-cut);path.lineTo(-x,-y+cut);path.closePath();
+      if(depth)return new T.ExtrudeGeometry(path,{depth,bevelEnabled:true,bevelSegments:2,bevelSize:.068,bevelThickness:.067});
+      const geo=new T.ShapeGeometry(path),pos=geo.attributes.position,uv=geo.attributes.uv;
+      for(let i=0;i<pos.count;i++)uv.setXY(i,pos.getX(i)/w+.5,pos.getY(i)/h+.5);
+      return geo;
     }
-    // Lower sub-plaque bar tucked cleanly beneath the main plaque above the tabletop edge.
-    setting.beam(0,-3.02,.10,11.8,1.48,.40,0x8c6734,0,0,false);
-    setting.beam(0,-3.02,-.34,12.2,1.68,.76,0x271910,0,0,false);
-
+    for(const [w,h,y,cut] of [[16,4.24,0,.671],[11.2,1.28,-3.02,.39]]){
+      setting.add(plateFace(w+.55,h+.49,cut+.159,.826).translate(0,y,-.88),0x301b12);
+      setting.add(plateFace(w+.228,h+.183,cut+.066,.216).translate(0,y,-.05),0xc48b46);
+    }
     place(plaqueGroup,'Bronze score surround',setting.build(),
-      new T.MeshPhongMaterial({vertexColors:true,shininess:52,specular:0xf3cb84}));
-
+      new T.MeshPhongMaterial({vertexColors:true,shininess:46,specular:0xcc956a}));
     const refs=crystal(root, snowMat);
 
     const plaqueRig=createPlaqueCanvasRig(config);
@@ -465,17 +355,20 @@
     const plaqueMat=new T.MeshBasicMaterial({map:plaqueRig.texture,toneMapped:false});
     const subMat=new T.MeshBasicMaterial({map:subPlaqueRig.texture,toneMapped:false});
 
-    const front=place(plaqueGroup,'Score • cabinet',new T.PlaneGeometry(16.0,4.24),plaqueMat,0,0,.26);
-    const subFront=place(plaqueGroup,'Subplaque • cabinet',new T.PlaneGeometry(11.2,1.28),subMat,0,-3.02,.34);
+    const front=place(plaqueGroup,'Score • cabinet',plateFace(16,4.24,.671),plaqueMat,0,0,.26);
+    const subFront=place(plaqueGroup,'Subplaque • cabinet',plateFace(11.2,1.28,.39),subMat,0,-3.02,.26);
 
     // Inside-the-globe rink scoreboard mounted behind the north end of the frozen lake.
-    const inner=place(root,'Score • lake',new T.PlaneGeometry(8.6,2.24),plaqueMat,0,1.84,-H.villageRadius*.865);
+    const signMat=plaqueMat.clone();
+    signMat.color.setRGB(.54,.49,.41);
+    const inner=place(root,'Score • lake',new T.PlaneGeometry(8.6,2.24),signMat,0,1.84,-H.villageRadius*.865);
     const posts=parts();
     for(const x of [-3.68,3.68])posts.beam(x,.88,inner.position.z-.16,.28,1.84,.34,0x493221);
     posts.beam(0,1.84,inner.position.z-.153,9.0,2.52,.28,0x5a3e28);
     const supports=place(root,'Score • supports',posts.build(),new T.MeshLambertMaterial({vertexColors:true}));
     const supportGeo=supports.geometry.attributes.position, rest=supportGeo.array.slice();
     function setVenue(lv){
+      refs.setClockRate(lv.physics.chimeDrainMult);
       const rise=lv.props.hasTrain?2.06:0;
       inner.position.y=1.84+rise;
       for(let i=0;i<supportGeo.count;i++){
@@ -509,6 +402,7 @@
       setVenue,
       view(inside,flip){
         frame.visible=front.visible=subFront.visible=refs.glassMesh.visible=!inside;
+        refs.glassBack.visible=!inside;
         handShadow.visible=flip;
       }
     };
@@ -567,16 +461,28 @@
       const cx=Math.cos(a)*4.2, cz=Math.sin(a)*4.2;
       iron.round(cx,6.2,cz,.38,10.8,metal,0,0,6);
       const sideA=i*PI*.5;
-      const sx=Math.cos(sideA)*3.9, sz=Math.sin(sideA)*3.9;
-      iron.beam(sx,6.2,sz,.24,9.8,.28,metal,0,sideA+.45,false);
-      iron.beam(sx,6.2,sz,.24,9.8,.28,metal,0,sideA-.45,false);
-      // Warm amber seeded glass panes inside the lattice.
-      glow.beam(Math.cos(sideA)*3.4,6.1,Math.sin(sideA)*3.4,.18,9.2,5.6,0xffad42,0,sideA,false);
+      for(const sign of [-1,1]) {
+        iron.add(new T.BoxGeometry(.155,11.37,.18).rotateZ(sign*.548)
+          .translate(0,6.06,3.153).rotateY(sideA),metal);
+      }
+      glow.add(new T.BoxGeometry(5.75,10.12,.11).translate(0,6.08,2.97).rotateY(sideA),0xffb253);
     }
     const g=new T.Group();
+    const vellum=paint(160,256,(c,r)=>{
+      const k=c.createRadialGradient(80,139,6,80,139,155);
+      k.addColorStop(0,'#fffdda');k.addColorStop(.27,'#ffe495');k.addColorStop(.80,'#be742e');k.addColorStop(1,'#57341c');
+      c.fillStyle=k;c.fillRect(0,0,160,256);
+      for(let i=0;i<3800;i++){c.fillStyle='rgba(255,240,200,.13)';c.fillRect(r()*160,r()*256,1,2);}
+    });
+    const paneMat=new T.MeshBasicMaterial({map:vellum,toneMapped:false});
+    for(let i=0;i<4;i++){
+      const pane=new T.PlaneGeometry(5.91,10.1).translate(0,6.08,3.057).rotateY(PI*i/2);
+      place(g,'Lantern • frosted panel',pane,paneMat);
+    }
     g.name='Vintage wrought-iron lantern';
     g.position.set(x,y,z);
-    g.rotation.y=-.35;
+    g.rotation.y=.19;
+    g.scale.setScalar(1.485);
     place(g,'Lantern • ironwork',iron.build(),new T.MeshPhongMaterial({
       vertexColors:true,shininess:38,specular:0x8a6d45
     }));
@@ -587,13 +493,13 @@
     const halo=new T.Sprite(new T.SpriteMaterial({
       map:warmGlowSprite(),color:0xffaa38,opacity:.92,blending:T.AdditiveBlending,depthWrite:false,fog:false
     }));
-    halo.scale.set(22,24,1);halo.position.set(0,6.2,0);g.add(halo);
+    halo.scale.set(22,24,1);halo.position.set(0,6.2,4.1);g.add(halo);
     const lampLight=new T.PointLight(0xff9c38,2.2,62,1.65);
     lampLight.position.set(x-3,y+7.5,z+4);
     root.add(g,lampLight);
     return t=>{
       const flicker=.88+.10*Math.sin(t*11.2)+.05*Math.cos(t*17.5);
-      halo.material.opacity=flicker;
+      halo.material.opacity=flicker*.42;
       lampLight.intensity=2.15*flicker;
     };
   }
@@ -601,7 +507,7 @@
   /* Macro foreground snow-dusted pine sprig and sculpted pinecone on the front-left tabletop. */
   function buildForegroundSprig(root, x, y, z){
     const g=new T.Group();
-    g.name='Macro pine sprig and pinecone';
+    g.name='Macro pine sprig and pinecone';g.scale.setScalar(1.41);g.rotation.y=PI;
     g.position.set(x,y,z);
     const body=parts();
     // Layered pinecone scales.
@@ -657,7 +563,28 @@
 
     const atlas=cedarAtlas();
     const darkWood=0x2c1b12, trimWood=0x3c2518, brass=0xa87a3c;
-    const wall=-68, fx=-46, fz=-45;
+    const table=paint(1536,768,(c,r,w,h)=>{
+      c.fillStyle='#37221b';c.fillRect(0,0,w,h);
+      for(let j=0;j<19000;j++){
+        const xx=r()*w,yy=r()*h;
+        c.strokeStyle=r()>.44?'rgba(202,142,90,.16)':'rgba(18,9,7,.31)';
+        c.beginPath();c.moveTo(xx,yy);c.quadraticCurveTo(xx+44,yy+6*r()-3,xx+r()*220,yy+2*r());c.stroke();
+      }
+      c.globalCompositeOperation='lighter';
+      for(const side of [-1,1]){
+        c.save();c.translate(w*(.5+side*.287),h*.61);c.scale(.68,1.7);
+        const g=c.createRadialGradient(0,0,0,0,0,233);
+        g.addColorStop(0,'#dd8937');g.addColorStop(.38,'#672d0f');g.addColorStop(1,'#08030000');
+        c.fillStyle=g;c.fillRect(-250,-250,500,500);c.restore();
+      }
+      c.globalCompositeOperation='source-over';
+      for(let i=0;i<18000;i++){
+        c.fillStyle='rgba(29,14,6,'+(r()*.47)+')';c.fillRect(r()*w,r()*h,32*r(),1.6);
+      }
+    });
+    place(root,'Waxed walnut',new T.PlaneGeometry(140,88).rotateX(-PI/2),
+      new T.MeshBasicMaterial({map:table,toneMapped:false}),0,y+.009,0);
+    const wall=-68, fx=-61, fz=-45;
 
     // Rich dark antique oak planks for the study tabletop & dim background wainscoting.
     for(let i=0;i<24;i++){
@@ -689,7 +616,7 @@
     root.add(hearthLight);
 
     // Two flat-stacked leather antique books on the left tabletop dusted with snow (matching reference).
-    const bookBaseX=-36, bookBaseZ=14;
+    const bookBaseX=-45, bookBaseZ=-6;
     // Bottom large leather tome.
     room.beam(bookBaseX,y+2.2,bookBaseZ,18.5,4.2,13.2,0x3a2318,0,.18);
     room.beam(bookBaseX+.4,y+2.2,bookBaseZ+.3,17.4,3.5,12.2,0xd8c6a3,0,.18,false);
@@ -731,14 +658,14 @@
       }
     });
     place(root,'Wintry night window',new T.PlaneGeometry(54,42),
-      new T.MeshBasicMaterial({map:windowTex,fog:false}),34,y+28,wall+4.5);
-    for(let j=0;j<=3;j++) room.beam(8+j*17.5,y+28,wall+6,1.8,43,3.0,0x160f0c);
-    for(const h of [7,21,35,49]) room.beam(34,y+h,wall+6,56,1.6,3.0,0x160f0c);
-    room.beam(34,y+6,wall+7,60,1.6,6.8,trimWood);
+      new T.MeshBasicMaterial({map:windowTex,fog:false}),59,y+33,wall+4.5);
+    for(let j=0;j<=3;j++) room.beam(33+j*17.5,y+33,wall+6,1.8,43,3.0,0x160f0c);
+    for(const h of [7,21,35,49]) room.beam(59,y+h+5,wall+6,56,1.6,3.0,0x160f0c);
+    room.beam(59,y+11,wall+7,60,1.6,6.8,trimWood);
 
     // Outdoor snow softly falling beyond the window panes.
     const winSnow=new T.BufferGeometry(), wCoords=[];
-    for(let i=0;i<320;i++) wCoords.push(9+rand()*50,rand()*40,wall+5.1);
+    for(let i=0;i<320;i++) wCoords.push(34+rand()*50,rand()*40,wall+5.1);
     winSnow.setAttribute('position',new T.Float32BufferAttribute(wCoords,3));
     const flakes=new T.Points(winSnow,new T.PointsMaterial({
       size:.42,map:softSprite(),transparent:true,depthWrite:false,color:0xd8e8f8,opacity:.72
@@ -746,8 +673,8 @@
     root.add(flakes);
 
     // Right foreground vintage glowing wrought-iron lantern + left macro pine sprig & pinecone.
-    const animateLantern=buildTableLantern(root, 34.5, y+.02, 17.5);
-    buildForegroundSprig(root, -30.5, y+.15, 29.5);
+    const animateLantern=buildTableLantern(root, 42.7, y+.02, -3.3);
+    buildForegroundSprig(root, -35.8, y+.15, 11.6);
 
     place(root,'Room • oak joinery',room.build(),new T.MeshLambertMaterial({map:atlas,vertexColors:true})).receiveShadow=true;
     place(root,'Room • stone hearth',masonry.build(),new T.MeshLambertMaterial({map:atlas,vertexColors:true}));
@@ -760,7 +687,7 @@
         flame(t);
         animateLantern(t);
         const p=winSnow.attributes.position;
-        for(let i=0;i<p.count;i++) p.setY(i,y+48-((wCoords[i*3+1]+t*(1.8+i%5*.42))%40));
+        for(let i=0;i<p.count;i++) p.setY(i,y+53-((wCoords[i*3+1]+t*(1.8+i%5*.42))%40));
         p.needsUpdate=true;
       }
     };

@@ -223,7 +223,7 @@ function createIceSheetCanvasTexture(config, levelConfig) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  ctx.font = 'bold 42px Georgia, serif';
+  ctx.font = 'bold 47px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = 'rgba(25, 58, 92, 0.65)';
@@ -357,8 +357,8 @@ function createPlaqueCanvasRig(config) {
     if (data.introMode) {
       ctx.textAlign = 'center';
       ctx.fillStyle = '#23170c';
-      ctx.font = 'bold 64px Georgia, serif';
-      ctx.fillText('Snowglass Curling Cup', 512, 136);
+      ctx.font = 'bold 83px Georgia, serif';
+      ctx.fillText('Snowglass Curling', 512, 135, 763);
 
       ctx.strokeStyle = '#6b4c28';
       ctx.lineWidth = 3;
@@ -369,9 +369,9 @@ function createPlaqueCanvasRig(config) {
       ctx.lineTo(754, 194);
       ctx.stroke();
 
-      ctx.font = 'bold 34px Georgia, serif';
+      ctx.font = 'bold 47px Georgia, serif';
       ctx.fillStyle = '#3f2b16';
-      ctx.fillText('Starting Soon', 512, 205);
+      ctx.fillText('Starting Soon', 512, 208);
     } else {
       ctx.textAlign = 'center';
       ctx.font = 'bold 30px Georgia, serif';
@@ -438,16 +438,16 @@ function createSubPlaqueRig() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (introMode) {
-      ctx.font = '600 34px Georgia, serif';
+      ctx.font = '600 45px Georgia, serif';
       ctx.fillStyle = '#ead7b2';
-      ctx.fillText('Press', 248, 57);
+      ctx.fillText('Press', 228, 57);
       ctx.strokeStyle = '#cfa86b';
       ctx.lineWidth = 3;
-      ctx.strokeRect(306, 28, 132, 56);
+      ctx.strokeRect(300, 23, 144, 66);
       ctx.fillStyle = '#fff0cf';
       ctx.fillText('Space', 372, 57);
       ctx.fillStyle = '#ead7b2';
-      ctx.fillText('to Skip', 514, 57);
+      ctx.fillText('to Skip', 536, 57);
     } else {
       ctx.font = '600 30px Georgia, serif';
       ctx.fillStyle = '#e5cf9f';
@@ -460,13 +460,13 @@ function createSubPlaqueRig() {
   return { canvas, texture: tex, update };
 }
 
-function createHourglassGlassMaterial() {
+function createHourglassGlassMaterial(waistY) {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
     uniforms: {
-      uRimColor: { value: new THREE.Color(0xd7ecff) },
+      uWaistY: {value:waistY},
       uWarmColor: { value: new THREE.Color(0xffaf58) },
       uFrostAmount: { value: 0.14 },
       uTime: { value: 0 },
@@ -484,7 +484,7 @@ function createHourglassGlassMaterial() {
       }
     `,
     fragmentShader: `
-      uniform vec3 uRimColor;
+      uniform float uWaistY;
       uniform vec3 uWarmColor;
       uniform float uFrostAmount;
       varying vec3 vNormalWorld;
@@ -493,34 +493,38 @@ function createHourglassGlassMaterial() {
       void main() {
         vec3 N = normalize(vNormalWorld);
         vec3 V = normalize(vViewDir);
-        float ndotv = abs(dot(N, V));
-
-        // Double-band blown-glass thickness fresnel: crystal clear center, crisp luminous rim.
-        float rimSoft = pow(1.0 - ndotv, 2.55);
-        float rimCrisp = pow(1.0 - ndotv, 6.2);
-        vec3 R = reflect(-V, N);
-
-        // Soft upper-right wintry window reflection arc (matching macro blown-glass study).
-        float winArc = pow(max(0.0, dot(R, normalize(vec3(0.66, 0.56, 0.50)))), 18.0);
-        float winCore = pow(max(0.0, dot(R, normalize(vec3(0.62, 0.60, 0.51)))), 72.0);
-        // Right-side brass lantern warm specular + left hearth rim bounce.
-        float lanternSpec = pow(max(0.0, dot(R, normalize(vec3(0.84, -0.14, 0.52)))), 34.0);
-        float hearthRim = pow(max(0.0, dot(R, normalize(vec3(-0.82, 0.16, 0.54)))), 24.0);
-
-        float extMask = smoothstep(0.04, 0.12, uFrostAmount);
-        vec3 rimTint = mix(uRimColor, uWarmColor, smoothstep(-0.35, 0.75, -vLocalPos.x / 18.0) * 0.36);
-
-        // Gentle lower-bulb glass mist where snow settles against the curve.
-        float lowerMist = smoothstep(-10.0, -19.2, vLocalPos.y) * rimSoft * 0.22;
-
-        vec3 col = rimTint * (0.62 * rimSoft + 0.58 * rimCrisp);
-        col += vec3(0.92, 0.96, 1.0) * (winArc * 0.38 + winCore * 0.62) * extMask;
-        col += vec3(1.0, 0.74, 0.38) * (lanternSpec * 0.44 + hearthRim * 0.32) * extMask;
-        col += vec3(0.84, 0.91, 0.98) * lowerMist;
-
-        float specAlpha = (winArc * 0.26 + winCore * 0.48 + lanternSpec * 0.28 + hearthRim * 0.18) * extMask;
-        float alpha = clamp(rimSoft * 0.46 + rimCrisp * 0.38 + specAlpha + lowerMist + uFrostAmount * 0.035, 0.014, 0.86);
-        gl_FragColor = vec4(col, alpha);
+        float facing=abs(dot(N,V));
+        float rim=1.-facing;
+        vec3 r=reflect(-V,N);
+        float front=step(.1,uFrostAmount);
+        // Reflect the snowy window and the two warm light sources as
+        // curved strips. Keep the centre optically clear for the rink.
+        float x=r.x-.13*r.y;
+        float pane=exp(-pow(abs((x-.788)/.063),8.)-pow(abs((r.y-.492)/.119),8.))
+          *smoothstep(-.35,.06,r.z);
+        float fringe=exp(-pow(abs((x-.71)/.018),2.)-pow(abs((r.y-.38)/.26),2.))*smoothstep(-.1,.12,r.z);
+        float cool=pow(max(0.,dot(r,normalize(vec3(.87,.46,-.14)))),12.);
+        float glow=pow(max(0.,dot(r,normalize(vec3(-.73,.34,-.55)))),18.);
+        float streak=pow(max(0.,dot(r,normalize(vec3(-.73,.36,-.535)))),126.);
+        float lamp=pow(max(0.,dot(r,normalize(vec3(.91,-.2,-.4)))),18.);
+        vec3 p=fract(floor(vLocalPos*8.)*.1031);
+        p+=dot(p,p.zxy+33.33);
+        float grain=fract((p.x+p.y)*p.z);
+        float flake=pow(grain,175.)*(.135+.48*rim);
+        float bottom=smoothstep(.05,.74,-N.y);
+        float fresnel=pow(rim,2.5)*.32+pow(rim,14.)*.55;
+        float thread=.66*exp(-pow(abs((rim-.771)/.043),2.));
+        vec3 brass=vec3(1.,.682,.422);
+        vec3 tint=mix(vec3(.83,.901,1.),brass,clamp(.34+.42*bottom-.32*N.x,0.,1.));
+        float foot=exp(-pow(abs((vLocalPos.y-uWaistY)/1.15),2.));
+        float caustic=foot*pow(max(0.,cos(vLocalPos.x*4.+N.y*3.)),9.);
+        float warm=glow*.26+streak*.66+lamp*.45+caustic*.76;
+        float whiteLight=.82*pane+.24*fringe+cool*.112;
+        float surface=(fresnel+thread*.24+rim*grain*.073+bottom*.052);
+        float light=warm+whiteLight;
+        float alpha=clamp((surface+light+flake)*mix(.33,1.,front)+.007,.0,.93);
+        vec3 color=(tint*surface+warm*brass+vec3(.944,.967,1.)*(whiteLight+flake))/(surface+light+flake+.031);
+        gl_FragColor=vec4(color,alpha);
       }
     `,
   });
@@ -578,21 +582,6 @@ class AssetLoaderBridge {
     }
     if (refs.hourglass) {
       const hg = refs.hourglass;
-      if (hg.neckStream) {
-        const streamActive = level > 0.005 || snowState.handShadowOpacity > 0;
-        hg.neckStream.visible = streamActive;
-        const radiusScale = snowState.handShadowOpacity > 0 ? 1.12 : 0.35 + level * 0.85;
-        hg.neckStream.scale.set(radiusScale, 1, radiusScale);
-        if (hg.neckStreamMat) {
-          hg.neckStreamMat.opacity = snowState.chimeSurge ? 0.96 : 0.42 + level * 0.45;
-        }
-      }
-      if (hg.lowerSnowMound) {
-        const collected = 1.0 - level;
-        const sy = 0.34 + collected * 0.72;
-        hg.lowerSnowMound.scale.set(1, sy, 1);
-        hg.lowerSnowMound.position.y = this.config.HOURGLASS.lowerFloorY + 0.45 + collected * 0.35;
-      }
       if (hg.setSnowFlow) {
         hg.setSnowFlow(level, Boolean(snowState.chimeSurge), Boolean(snowState.handShadowOpacity > 0));
       }
