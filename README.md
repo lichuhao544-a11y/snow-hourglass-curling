@@ -1,12 +1,12 @@
 # SNOWGLASS CURLING
 
-[![make.fun Competition](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/c/best-curling-game-20261228-2125)
-[![Live Rank](https://make.fun/badge/best-curling-game-20261228-2125/lichuhao544-a11y/snow-hourglass-curling/rank.svg)](https://make.fun/c/best-curling-game-20261228-2125)
-[![Live Reward](https://make.fun/badge/best-curling-game-20261228-2125/lichuhao544-a11y/snow-hourglass-curling/reward.svg)](https://make.fun/c/best-curling-game-20261228-2125)
+[![make.fun Competition](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
+[![Live Rank](https://make.fun/badge/best-curling-game-20261228-2125/lichuhao544-a11y/snow-hourglass-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
+[![Live Reward](https://make.fun/badge/best-curling-game-20261228-2125/lichuhao544-a11y/snow-hourglass-curling/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
 
 Join the competition on [make.fun](https://make.fun/r/pv3q0nff).
 
-> **Sink your stone through the hourglass neck before the snow runs out · 8 snow-globe worlds · 16 stones an end · 5 rival skips · 12-team cup · 6 shot presets**
+> **Sink your stone through the hourglass neck before the snow runs out · 8 snow-globe worlds · up to 16 stones per end · 5 rival skips · 12-team cup · 6 shot presets**
 
 ## Core Gameplay
 - **Hourglass Rink**: Play inside the upper bulb of a miniature snow hourglass. The house rings surround the central hourglass neck at `(0, 0)`. Stones sunk at controlled speed drop through the neck into the lower snow-collection chamber.
@@ -31,7 +31,7 @@ Start at Pine Lodge and play through every venue. A match win lets you choose an
 | Clocktower | A gold ring marks three seconds of faster snow loss. |
 | Ice Palace | Use less power on the slickest ice of the tour. |
 
-The four views in `shots.json` replay a seeded end at Pine Lodge, the opening venue. Use `?shot=intro2` for the cabinet and `?shot=flow` to see the snow pass through the central opening. Screenshot mode freezes the action and does not grant cabinet unlocks.
+The four views in `shots.json` show seeded play at Pine Lodge and the Ice Palace, a completed end in mid-turn, and the cup bracket. The regulation cap is eight stones per side. Snow exhaustion can shorten an end and tied scores trigger extra deliveries. Use `?shot=intro2` for the cabinet and `?shot=flow` to see the snow pass through the central opening. Screenshot mode freezes the action and does not grant cabinet unlocks.
 
 ## Architecture (`game/js/`)
 - `config.js` — Single source of truth for XZ coordinates, sink/suction/friction parameters, 8 worlds, 5 AI skips, 6 presets, and tournament teams.
@@ -45,7 +45,7 @@ The four views in `shots.json` replay a seeded end at Pine Lodge, the opening ve
 - `input.js` — Keyboard + pointer drag-and-release aiming, spin, presets (`1-6`), and live sweeping (`Space` / mouse hold).
 - `audio.js` — Procedural WebAudio synthesizer (hearth crackle, glass pass, ice slide, sweeping, granite collision, glass resonance, sink chime, hourglass flip).
 - `ui.js` — Restrained miniature HUD, 3D brass base plaque sync, settings modal, end settlement breakdown, and 12-team bracket view.
-- `main.js` — Renderer assembly, state machine, live performance telemetry, and real-state screenshot modes (`?shot=cover|flip|play|settle&seed=1`).
+- `main.js` — Renderer assembly, state machine, live performance telemetry, and real-state screenshot modes (`?shot=cover|flip|play|cup|settle&seed=1`).
 
 ## Run Locally (Zero Build Step, Zero Network)
 1. Open `game/index.html` directly in desktop Chrome (`file://`), or run:

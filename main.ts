@@ -1,5 +1,5 @@
 // Build a deterministic offline dossier using the vendored competition packager.
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
@@ -20,8 +20,13 @@ function copyDirectoryClean(srcDir: string, dstDir: string): void {
     rmSync(dstDir, { recursive: true, force: true });
   }
   mkdirSync(dstDir, { recursive: true });
-  if (existsSync(srcDir)) {
-    cpSync(srcDir, dstDir, { recursive: true });
+  // Walk regular files explicitly. Recursive cpSync can abort on Node 22 for Windows.
+  for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
+    const source = join(srcDir, entry.name);
+    const target = join(dstDir, entry.name);
+    if (entry.isDirectory()) copyDirectoryClean(source, target);
+    else if (entry.isFile()) copyFileSync(source, target);
+    else throw new Error(`Unexpected entry in the game package: ${entry.name}`);
   }
 }
 
@@ -55,6 +60,12 @@ function packageEntry(): void {
   mkdirSync(OUTPUT_DIR, { recursive: true });
   copyDirectoryClean(srcGame, outGame);
   copyDirectoryClean(srcShots, outShots);
+
+  // Verify the R1 minimum and cover order before building the judge's dossier.
+  const frames = readdirSync(outShots).filter(name => /\.(?:png|jpe?g)$/i.test(name)).sort();
+  if (frames.length < 3 || frames[0] !== '1-cover.jpg') {
+    throw new Error('Expected at least three game frames with 1-cover.jpg first.');
+  }
 
   try {
     const dossierBytes = buildDossier(OUTPUT_DIR, ENTRY_CAPS);

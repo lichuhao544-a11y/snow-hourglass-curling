@@ -226,29 +226,27 @@ class SnowHourglassGame {
     trailCanvas.height = 64;
     const tctx = trailCanvas.getContext('2d');
     const tgrad = tctx.createLinearGradient(0, 0, 64, 0);
-    tgrad.addColorStop(0.0, 'rgba(130, 224, 255, 0.0)');
-    tgrad.addColorStop(0.25, 'rgba(166, 236, 255, 0.65)');
-    tgrad.addColorStop(0.5, 'rgba(245, 253, 255, 0.96)');
-    tgrad.addColorStop(0.75, 'rgba(166, 236, 255, 0.65)');
-    tgrad.addColorStop(1.0, 'rgba(130, 224, 255, 0.0)');
+    for(const [stop,ink] of [[0,'#0079ce00'],[.18,'#006dacb0'],[.32,'#23e3ff'],[.41,'#fff'],[.59,'#fff'],[.68,'#23e3ff'],[.82,'#006dacb0'],[1,'#0079ce00']]) tgrad.addColorStop(stop,ink);
     tctx.fillStyle = tgrad;
     tctx.fillRect(0, 0, 64, 64);
     const trailTex = new THREE.CanvasTexture(trailCanvas);
     if (THREE.sRGBEncoding) trailTex.encoding = THREE.sRGBEncoding;
 
     const maxTrailSegs = 260;
-    const trailGeo = new THREE.PlaneGeometry(0.74, 0.36);
+    const trailGeo = new THREE.PlaneGeometry(1, 1, 1, maxTrailSegs - 1);
     trailGeo.rotateX(-Math.PI * 0.5);
     const trailMat = new THREE.MeshBasicMaterial({
-      map: trailTex,
+      map: trailTex, side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.51,
+      opacity: 0.95,
       depthWrite: false,
     });
-    this.brushTrailInst = new THREE.InstancedMesh(trailGeo, trailMat, maxTrailSegs);
-    this.brushTrailInst.count = 0;
-    this.brushTrailInst.renderOrder = 4;
-    this.hourglassWorldRoot.add(this.brushTrailInst);
+    this.brushRibbon = new THREE.Mesh(trailGeo, trailMat);
+    this.brushRibbon.frustumCulled = false;
+    trailMat.forceSinglePass = true;
+    this.brushRibbon.geometry.setDrawRange(0, 0);
+    this.brushRibbon.renderOrder = 4;
+    this.hourglassWorldRoot.add(this.brushRibbon);
 
     this.crew = window.SnowHourglassAssets.workshops.crew();
 
@@ -352,7 +350,7 @@ class SnowHourglassGame {
     });
     this.burstParticles.length=0;this.burstInst.count=0;
     this.stoneMeshes.clear();
-    this.brushTrailInst.count = 0;
+    this.brushRibbon.geometry.setDrawRange(0, 0);
 
     this.trajTargetRing.visible = false;
     this.trajLine.geometry.setDrawRange(0, 0);
@@ -625,6 +623,7 @@ class SnowHourglassGame {
   // Replay actual throws before freezing the requested frame.
   setupScreenshotMode(shotName) {
     this.screenshotFrozen = true;
+    this.hud.el.hudRoot.style.transition='none';
     this.rng = new window.SnowCurling.SeededRng(this.query.seed);
     this.rules.resetMatch({ levelIndex: this.levelIndex, totalEnds: this.config.LEVELS.length, initialHammer: 'player' });
     this.loadLevelVisuals(this.levelIndex);
@@ -680,23 +679,6 @@ class SnowHourglassGame {
 
     playRealShot('ai', 0.16, 5.65, -0.25, false);
 
-    if (shotName === 'cover') {
-      // Same delivery, seen from the room at 1.45 s and from the ice at 1.55 s.
-      playRealShot('player', -0.07, 5.35, 0.55, true, 1.45);
-      // Keep the snow level consumed by these shots.
-      this.phase = 'sliding-player';
-      this.hideControlsForShot = true;
-      this.cameraCtrl.snapToMode('overview');
-
-      this.hud.updateIntroVisuals(false, 4, 0);
-      this.syncVisualsAndPlaque();
-      if (this.hud.el.turnBanner) {
-        this.hud.el.turnBanner.textContent = '';
-      }
-      this.updateDynamicMeshes(0.016);
-      return;
-    }
-
     // Continue with legal alternating turns until the actual rules declare a winner.
     if (shotName === 'flip' || shotName === 'settle') {
       playRealShot('player', -0.07, 5.35, 0.55, true);
@@ -714,7 +696,7 @@ class SnowHourglassGame {
       this.flipProgress = 0.21;
       const lift=this.poseFlip();
       this.hideControlsForShot = true;
-      this.cameraCtrl.snapToMode('flip');
+      this.cameraCtrl.setMode('flip',true);
       this.camera.position.set(5.0, 6.8+lift, 139);
       this.camera.lookAt(0.0, -6.3+lift, 0.0);
       this.hud.updateIntroVisuals(false, 4, 0);
@@ -723,20 +705,19 @@ class SnowHourglassGame {
       return;
     }
 
-    if (shotName === 'play' || shotName === 'field') {
+    if (['play','cover','field','cup'].includes(shotName)) {
 
       const active = playRealShot('player', -0.07, 5.35, 0.55, true, 1.55);
       // Use the simulated snow depth and live sweep state.
       this.phase = 'sliding-player';
       // The active shot is already sweeping at this timestamp.
       this.hideControlsForShot = false;
-      this.cameraCtrl.snapToMode('aim');
-      if(this.levelIndex===0){
-        this.camera.position.set(1.0,6.8,12.2);
-        this.camera.lookAt(active.x*.25,-.25,-1.6);
-      }
+      this.cameraCtrl.setMode('follow');
+      this.cameraCtrl.snapToMode('follow',{activeStone:active});
+
       this.input.setAimParams({angle:-.07,speed:5.35,spin:.55});
       this.hud.syncAimControls(this.input.aim);
+      if(shotName==='cup')this.hud.toggleModal('bracket');
       if(shotName==='field'){
         this.camera.position.set(.1,4.35,16.9);
         this.camera.lookAt(0,-.14,-.6);
@@ -794,18 +775,19 @@ class SnowHourglassGame {
     }
 
     const trail = world.brushTrail;
-    const trailCount = Math.min(trail.length, 260);
-    for (let i = 0; i < trailCount; i++) {
-      const pt = trail[i];
-      dummy.position.set(pt.x, 0.024, pt.z);
-      dummy.rotation.set(0, Math.atan2(pt.dirX, pt.dirZ), 0);
-      const scale = 0.85 + Math.sin(i * 0.4) * 0.12;
-      dummy.scale.set(scale, 1, 1.15);
-      dummy.updateMatrix();
-      this.brushTrailInst.setMatrixAt(i, dummy.matrix);
+    // Share each cross-section with its two neighbors to avoid seams in a curl.
+    const strip = this.brushRibbon.geometry;
+    const points = strip.attributes.position;
+    for (let i = 0; i < trail.length; i++) {
+      const pt = trail[i], next = trail[i+1] || pt;
+      const dx = pt.dirX + next.dirX, dz = pt.dirZ + next.dirZ;
+      const width = .288 * pt.intensity * Math.sqrt(Math.max(0,1-pt.age/3.8));
+      const k = width / (Math.hypot(dx,dz) || 1);
+      points.setXYZ(i*2,pt.x-k*dz,.034,pt.z+k*dx);
+      points.setXYZ(i*2+1,pt.x+k*dz,.034,pt.z-k*dx);
     }
-    this.brushTrailInst.count = trailCount;
-    this.brushTrailInst.instanceMatrix.needsUpdate = true;
+    strip.setDrawRange(0,Math.max(0,trail.length-1)*6);
+    points.needsUpdate = true;
 
     const isSweepingVis = world.sweepActive && activeStone && activeStone.state === 'active';
     this.crew.userData.update(this.phase,activeStone,isSweepingVis,this.screenshotFrozen?1.55:performance.now()/1000,dt);
@@ -1147,7 +1129,12 @@ class SnowHourglassGame {
       this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
     }
     this.scene.fog.density=.0082-.00665*macro;
-    this.hourglassAssembly.refs.neckStreamMat.size=.051+.227*THREE.MathUtils.smoothstep(eye.z,18,36)+.29*macro;
+    this.hourglassAssembly.refs.neckStreamMat.size=.232+.046*THREE.MathUtils.smoothstep(eye.z,18,36)+.29*macro;
+    const rinkView=inside && ['follow','aim'].includes(this.cameraCtrl.mode) &&
+      ['sliding-player','sliding-ai','player-aim','ai-think'].includes(this.phase);
+    const sliding=this.phase.startsWith('sliding-');
+    document.getElementById('hud-root').classList.toggle('in-flight',sliding);
+    this.hourglassAssembly.refs.showCutaway(rinkView,sliding);
     const baking=this.renderer.shadowMap.needsUpdate;
     if(eye.z>22){
       this.renderer.info.autoReset=false;

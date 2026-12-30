@@ -7,6 +7,127 @@
   const floor=H.lowerFloorY, top=H.upperDomeTopY, neck=H.neckY, R=H.baseRadius*1.155;
   const lathe=(pairs,n=64)=>new T.LatheGeometry(pairs.map(([r,y])=>new T.Vector2(r,y)),n);
 
+  // The rink camera sits inside the physical bell. Project a cutaway at its
+  // near plane so the opaque ice cannot hide the waist and collector. Cache
+  // the brass, wood and Fresnel bands. Only the small center strip animates.
+  function makeCutaway(stream,mound,peak,surface){
+    const layer=document.createElement('div');
+    layer.style.cssText='position:fixed;inset:0;pointer-events:none;overflow:hidden';
+    layer.setAttribute('aria-hidden','true');
+    const rim=document.createElement('canvas'), chute=document.createElement('canvas');
+    rim.width=1600;rim.height=1000;chute.width=900;chute.height=190;
+    rim.style.cssText='position:absolute;inset:0;width:100%;height:100%';
+    chute.style.cssText='position:absolute;left:21.875%;width:56.25%;height:19%;bottom:0';
+    layer.append(chute,rim);
+    document.getElementById('game-canvas').after(layer);
+    const c=rim.getContext('2d'),d=chute.getContext('2d');
+    d.translate(180,0);
+    const rand=seeded(912);
+    function gradient(x,y,w,h,colors){
+      const g=c.createLinearGradient(x,y,x+w,y+h);
+      colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));
+      return g;
+    }
+    function curve(offset){
+      const a=new Path2D();
+      a.moveTo(180+offset,-25);
+      a.bezierCurveTo(10+offset,189,21+offset,511,203+offset,660);
+      a.bezierCurveTo(387+offset,811-offset,756+offset,818-offset,756+offset,883);
+      a.bezierCurveTo(756+offset,917+offset,503+offset,915+offset,388+offset,1015);
+      return a;
+    }
+    function stroke(p,color,width){
+      c.strokeStyle=color;c.lineWidth=width;c.stroke(p);
+    }
+    for(let side=0;side<2;side++){
+      c.save();
+      if(side){c.translate(1600,0);c.scale(-1,1);}
+      const mask=curve(0);
+      mask.lineTo(-10,1020);mask.lineTo(-10,-25);mask.closePath();
+      c.fillStyle=gradient(0,0,0,1000,['#15141a','#34201a','#120f13','#302019','#140f10']);c.fill(mask);
+      c.save();c.clip(mask);
+      for(const [x,y,r] of [[189,804,130],[304,925,46],[138,681,51],[423,887,26],[384,899,14],[88,196,88]]){
+        const g=c.createRadialGradient(x,y,1,x,y,r);
+        g.addColorStop(0,'#ffdab789');g.addColorStop(.55,'#ed934446');g.addColorStop(1,'#fc8e3500');
+        c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
+      }
+      c.restore();
+      // Schlick approximation across the inner grazing angle.
+      for(let i=0;i<42;i++){
+        const f=.035+.965*Math.pow(1-Math.sqrt(i/42),5);
+        stroke(curve(i*1.8),'rgba(205,231,255,'+f*.46+')',3.6);
+      }
+      stroke(curve(0),'#ffdfbc9f',6);
+      stroke(curve(4),'#522f2073',4);
+      stroke(curve(9),'#fff4dc88',2);
+      stroke(curve(18),'#fff6ec38',1.4);
+      c.shadowColor='#ffb362';c.shadowBlur=12;
+      stroke(curve(1),gradient(0,0,0,1000,['#ffffff11','#ffeaad','#ffffff00','#ffefd9','#ffdba622','#fff']),2.8);
+      const flash=curve(26);
+      c.setLineDash([76,24,14,420,128,24,36,296,98,201]);c.lineDashOffset=side?30:61;
+      stroke(flash,'#ffefcc79',7);
+      c.setLineDash([]);c.shadowBlur=0;
+      for(let i=0;i<1850;i++){
+        const x=rand()*800,y=rand()*1050;
+        if(c.isPointInStroke(flash,side?1600-x:x,y))continue;
+        c.fillStyle='rgba(255,246,216,'+(.11+rand()*.56)+')';
+        if(c.isPointInPath(mask,side?1600-x:x,y))continue;
+        if(x<149 || y>776)c.fillRect(x,y,rand()*2,rand()*3);
+      }
+      // Turned walnut spindle and burnished brass collars.
+      c.translate(32,0);
+      const wood=['#120b08','#875139','#412418','#271713','#160f10','#38211b','#ac6a3b'];
+      const gold=['#432715','#ffe49f','#b67c48','#61341a','#372215','#7c4e2c','#ffd59a','#543422'];
+      function bead(y,w,h,colors){
+        c.beginPath();c.roundRect(-w/2,y,w,h,Math.min(8,h/2));
+        c.fillStyle=gradient(-w/2,0,w,0,colors);c.fill();
+        c.strokeStyle='#180d09';c.lineWidth=1.5;c.stroke();
+        c.fillStyle='#ffe9af66';c.fillRect(-w/2+3,y+1,w-6,1.4);
+      }
+      bead(-10,49,1030,wood);
+      for(let j=0;j<720;j++){
+        c.fillStyle=rand()<.47?'#0c060634':'#d39c5e27';
+        c.fillRect(rand()*44-22,rand()*1000,rand()*1.8,rand()*25);
+      }
+      for(const y of [153,624,837]){
+        bead(y-14,58,11,gold);bead(y,68,19,gold);bead(y+18,61,34,wood);
+        bead(y+51,68,17,gold);bead(y+69,56,9,gold);
+      }
+      c.restore();
+    }
+    const bg=d.createLinearGradient(0,0,0,190);
+    ['#8e99a6','#39323a','#14121a','#3e3334'].forEach((ink,i)=>bg.addColorStop(i/3,ink));
+    const ice=d.createLinearGradient(114,0,382,0);
+    ['#655c60','#dda775','#fffbef','#abbaca','#7c8192'].forEach((ink,i)=>ice.addColorStop(i/4,ink));
+    return function showCutaway(visible,sliding){
+      if(layer.hidden===visible)layer.hidden=!visible;
+      if(!visible)return;
+      layer.style.transform=sliding?'none':'scale(1.07,1.32)';
+      if(!sliding){d.clearRect(-180,0,900,190);return;}
+      d.clearRect(-180,0,900,190);
+      d.fillStyle=bg;d.beginPath();d.moveTo(-180,190);d.lineTo(-180,73);
+      d.quadraticCurveTo(270,-51,720,73);d.lineTo(720,190);d.fill();
+      const height=y=>11+(H.upperDeckY-y)*7.8;
+      const top=height(mound.position.y+mound.scale.y*peak);
+      d.beginPath();d.moveTo(-180,190);
+      for(let i=-450;i<=450;i+=2){
+        const y=height(mound.position.y+mound.scale.y*surface(i/15,0));
+        d.lineTo(270+i,y+1.4*Math.sin(i*i+.21*i));
+      }
+      d.lineTo(720,190);d.fillStyle=ice;d.fill();
+      if(!stream.visible)return;
+      const pos=stream.geometry.attributes.position.array;
+      d.fillStyle='#fffaf1';
+      for(let i=0;i<stream.geometry.drawRange.count*3;i+=3){
+        const x=270+pos[i]*23,y=height(pos[i+1]);
+        const size=1.05+(i%7)*.27;
+        d.globalAlpha=.35+i%5*.14;
+        d.fillRect(x,y,size,size*(y<top?1.42:1));
+      }
+      d.globalAlpha=1;
+    };
+  }
+
   function place(parent,name,geo,mat,x=0,y=0,z=0){
     const mesh=new T.Mesh(geo,mat);
     mesh.name=name;mesh.position.set(x,y,z);parent.add(mesh);return mesh;
@@ -305,7 +426,7 @@
       cloud.attributes.position.needsUpdate=true;
     }
     setSnowFlow(1,false,false);animate(0,false);
-    return {glassMesh:shell,glassBack:back,glassMat:glass,neckStream:stream,neckStreamMat:fallMat,lowerSnowMound:mound,setSnowFlow,animate,setClockRate(n){clockRate=n;}};
+    return {showCutaway:makeCutaway(stream,mound,moundPeak,moundSurface),glassMesh:shell,glassBack:back,glassMat:glass,neckStream:stream,neckStreamMat:fallMat,lowerSnowMound:mound,setSnowFlow,animate,setClockRate(n){clockRate=n;}};
   }
 
   function buildHourglass(scene){

@@ -257,7 +257,7 @@ class HourglassHudController {
     if (this.el.snowPct) this.el.snowPct.textContent = `${pct}%`;
     if (this.el.snowStatus) {
       if (state.lastPairActive) {
-        this.el.snowStatus.textContent = 'LAST PAIR · FINAL THROW';
+        this.el.snowStatus.textContent = ['flip','settle'].includes(state.phase) ? 'END COMPLETE' : 'LAST PAIR · FINAL THROW';
       } else if (state.chimeSurge) {
         this.el.snowStatus.textContent = 'CHIME · FASTER SNOW LOSS';
       } else if (pct <= 35) {

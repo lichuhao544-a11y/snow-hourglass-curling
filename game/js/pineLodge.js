@@ -433,8 +433,18 @@
     const lip=new T.Mesh(new T.TorusGeometry(S.holeVisualRadius,.069,8,48),new T.MeshPhongMaterial({color:0xc9964e,emissive:0x3f2108,specular:0xffe9a6,shininess:42}));
     lip.rotation.x=PI/2;lip.position.y=.019;lip.name='Lake • rim';root.add(lip);
     const liner=new T.Mesh(new T.CylinderGeometry(S.holeVisualRadius,S.holeVisualRadius*.84,.55,36,1,true),
-      new T.MeshPhongMaterial({side:T.BackSide,color:0x2b455e,emissive:0x102336,shininess:40}));
+      new T.MeshPhongMaterial({side:T.BackSide,color:0x071826,emissive:0x020710,shininess:40}));
     liner.position.y=-.26;liner.name='Lake • shaft';root.add(liner);
+    const halo=paint(128,128,ctx=>{
+      const glow=ctx.createRadialGradient(64,64,0,64,64,64);
+      for(const [u,a] of [[0,0],[.39,0],[.56,.35],[.62,.86],[.66,.55],[.82,.12],[1,0]])
+        glow.addColorStop(u,'rgba(255,215,129,'+a+')');
+      ctx.fillStyle=glow;ctx.fillRect(0,0,128,128);
+    });
+    const span=S.holeVisualRadius*3.2;
+    const glint=new T.Mesh(new T.PlaneGeometry(span,span).rotateX(-PI/2),
+      new T.MeshBasicMaterial({map:halo,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));
+    glint.position.y=.086;glint.renderOrder=5;root.add(glint);
     frost.userData.snowCollar=snowCollar;
     return frost;
   }

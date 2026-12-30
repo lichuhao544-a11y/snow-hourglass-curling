@@ -4,7 +4,7 @@ const GAME_META = {
   title: 'Snowglass Curling',
   subtitle: 'The Winter Collection',
   version: '1.0.0',
-  scaleCaption: '8 WORLDS · 12-TEAM CUP · 16 STONES/END',
+  scaleCaption: '8 WORLDS · 12-TEAM CUP · UP TO 16 STONES/END',
   defaultRuleMode: 'points',
   defaultLevelIndex: 0,
   defaultSkipIndex: 1,

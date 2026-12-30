@@ -80,3 +80,16 @@ body,button,input,select{font-variant-numeric:tabular-nums}
  .club-event{padding-inline:10px}.sliders-action-row{gap:8px}.slider-group{min-width:92px}
 }
 @media(max-width:680px){.hud-top{inset-inline:4px}.club-side{zoom:.65}.club-event{zoom:.65;min-width:0}.venue-readout{left:5px}.snow-clock,.icon-toolbar{right:5px}.slider-group label{letter-spacing:0}.club-crest{display:none}}
+/* Keep the waist clear while the stone is in flight. */
+#hud-root.in-flight #control-bar{left:17px;transform:none;width:auto;bottom:16px;padding:10px}
+.in-flight .shot-line,.in-flight .slider-group{display:none}
+#hud-root.in-flight #hud-turn-banner{left:17px;bottom:88px;transform:none;font-size:12px}
+#hud-root.in-flight .icon-toolbar{top:auto;bottom:16px}
+@media(max-height:600px){
+ #hud-root.in-flight #hud-turn-banner{bottom:67px;font-size:10px;padding:4px 8px}
+}
+@media(min-width:960px){
+ .club-line,.club-line .badge.hammer{font-size:15px}
+ .club-event{padding-block:6px}
+ .clock-head,#snow-status,.venue-readout #hud-rule-pill{font-size:12px}
+}

@@ -160,6 +160,7 @@ class CurlingPhysicsEngine {
     this.world.activeStoneId = stone.id;
     this.world.sweepActive = false;
     this.world.sweepEnergyLeft = cfg.PHYSICS.sweepEnergyMax;
+    this.world.brushTrail.length = 0;
     this.world.lastTrailX = startX;
     this.world.lastTrailZ = startZ;
 
@@ -303,27 +304,17 @@ class CurlingPhysicsEngine {
           s.x += s.vx * subDt;
           s.z += s.vz * subDt;
 
-          if (isSweepingThis) {
-            s.sweptDistance += newSpeed * subDt;
-            if (trackTrails) {
-              const lastX = world.lastTrailX ?? s.x;
-              const lastZ = world.lastTrailZ ?? s.z;
-              if (Math.hypot(s.x - lastX, s.z - lastZ) >= P.brushTrailSampleDist) {
-                world.brushTrail.push({
-                  x: s.x,
-                  z: s.z,
-                  dirX,
-                  dirZ,
-                  team: s.team,
-                  age: 0,
-                  intensity: 1.0,
-                });
-                world.lastTrailX = s.x;
-                world.lastTrailZ = s.z;
-                if (world.brushTrail.length > 260) {
-                  world.brushTrail.shift();
-                }
-              }
+          if (isSweepingThis) s.sweptDistance += newSpeed * subDt;
+          if (trackTrails && s === activeStone) {
+            const dx = s.x - world.lastTrailX, dz = s.z - world.lastTrailZ;
+            if (Math.hypot(dx, dz) >= P.brushTrailSampleDist) {
+              world.brushTrail.push({
+                x: (s.x + world.lastTrailX) / 2, z: (s.z + world.lastTrailZ) / 2,
+                dirX: dx, dirZ: dz, team: s.team, age: 0, intensity: isSweepingThis ? .86 : .37,
+              });
+              world.lastTrailX = s.x;
+              world.lastTrailZ = s.z;
+              if (world.brushTrail.length > 260) world.brushTrail.shift();
             }
           }
         } else {

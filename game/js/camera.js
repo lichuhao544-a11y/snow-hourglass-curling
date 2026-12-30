@@ -126,6 +126,12 @@ class HourglassCameraController {
 
       pos.set(s.x * 0.55 + (side < 0 ? 3.4 : 0), lift, side > 0 ? backZ : Math.min(13.2, s.z + 9.2));
       look.set(s.x * 0.45, -0.25, s.z * 0.45);
+      // Hold a steady view of the rings while blue crosses the near guard line.
+      if (side > 0) {
+        const wide = THREE.MathUtils.smoothstep(s.z, .9, 3.65);
+        pos.lerp(new THREE.Vector3(0, 7.6, 13.8),wide);
+        look.lerp(new THREE.Vector3(0, -.35, -1.2),wide);
+      }
     } else {
       pos.set(0, 7.6, 13.8);
       look.set(0, -0.35, -1.2);
