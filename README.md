@@ -45,7 +45,7 @@ The four views in `shots.json` show a sweeping delivery down the long sheet at P
 - `input.js` — Keyboard + pointer drag-and-release aiming, spin, presets (`1-6`), and live sweeping (`Space` / mouse hold).
 - `audio.js` — Procedural WebAudio synthesizer (hearth crackle, glass pass, ice slide, sweeping, granite collision, glass resonance, sink chime, hourglass flip).
 - `ui.js` — Restrained miniature HUD, 3D brass base plaque sync, settings modal, end settlement breakdown, and 12-team bracket view.
-- `main.js` — Renderer assembly, state machine, live performance telemetry, and real-state screenshot modes (`?shot=cover|flip|play|cup|settle&seed=1`).
+- `main.js` — Renderer assembly, state machine, live performance telemetry, and real-state screenshot modes (`?shot=cover|flip|play|delivery|cup|settle&seed=1`).
 
 ## Run Locally (Zero Build Step, Zero Network)
 1. Open `game/index.html` directly in desktop Chrome (`file://`), or run:

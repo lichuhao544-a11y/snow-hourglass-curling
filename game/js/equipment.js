@@ -127,6 +127,28 @@
         c.fillStyle=g;c.fillRect(0,0,64,64);
       }),transparent:true,depthWrite:false}),5);
     stamp.name='Rink • skate shadows';root.add(stamp);
+    // Anchor two small fans of powder to the moving broom heads, in crew space.
+    const grains=new T.InstancedMesh(new T.OctahedronGeometry(1),
+      new T.MeshBasicMaterial({color:0xeff8ff,transparent:true,opacity:.83,depthWrite:false}),96);
+    grains.name='Brushed powder';
+    grains.frustumCulled=false;
+    grains.renderOrder=5;
+    root.add(grains);
+    const dustMatrix=new T.Matrix4(),contact=v(0,0,0);
+    function dust(body,pair,side,t){
+      body.updateMatrix();
+      pair.updateMatrix();
+      contact.set(-side*.61,.034,.428).applyMatrix4(body.matrix).applyMatrix4(pair.matrix);
+      for(let j=0;j<48;j++){
+        const u=(t*3.15+j*.618034)%1;
+        const size=(.008+.015*(.5+.5*Math.sin(j*31)))*(1-u*.58);
+        dustMatrix.makeScale(size,size*.87,size);
+        dustMatrix.setPosition(contact.x+Math.sin(j*45)*(.1+.26*u)+side*u*.14,
+          .04+u*(1-u)*(.32+.72*(.5+.5*Math.sin(j*11))),
+          contact.z+Math.cos(j*23)*.135+u*.42);
+        grains.setMatrixAt(grains.count++,dustMatrix);
+      }
+    }
     const feet=new T.Matrix4();
     let age=0,last=null;
     function update(phase,active,sweeping,t,dt,stones=[]){
@@ -135,6 +157,7 @@
       if(last!==active){age=0;last=active;}
       if(sliding)age+=dt;
       stamp.count=0;
+      grains.count=0;
       for(const [team,{skip,thrower,pair,dir}] of Object.entries(squads)){
         const own=team===current;
         skip.visible=!!current;
@@ -162,6 +185,7 @@
             body.rotation.x=sweeping?0:-.28;
             body.rotation.z=s*.074*Math.cos(t*25);
             body.rotation.y=s*(sweeping?.36:.04)*Math.sin(t*25);
+            if(sweeping&&clear<.15)dust(body,pair,s,t);
           });
         }
         for(const skater of [skip,thrower,...pair.children]){
@@ -176,6 +200,8 @@
         }
       }
       stamp.instanceMatrix.needsUpdate=true;
+      grains.visible=grains.count>0;
+      if(grains.visible)grains.instanceMatrix.needsUpdate=true;
     }
     root.userData.update=update;
     return root;

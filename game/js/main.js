@@ -226,36 +226,36 @@ class SnowHourglassGame {
     trailCanvas.width = 128;
     trailCanvas.height = 256;
     const tctx = trailCanvas.getContext('2d');
-    // Polished frosted ice sheen with broom bristle cross-strokes and soft snow-powder edges.
-    const tgrad = tctx.createLinearGradient(0, 0, 128, 0);
-    for (const [stop, ink] of [
-      [0.0, 'rgba(186,220,242,0)'],
-      [0.14, 'rgba(14,117,185,0.93)'],
-      [0.30, 'rgba(128,230,255,1)'],
-      [0.50, 'rgba(255,255,255,1)'],
-      [0.70, 'rgba(128,230,255,1)'],
-      [0.86, 'rgba(14,117,185,0.93)'],
-      [1.0, 'rgba(186,220,242,0)'],
-    ]) tgrad.addColorStop(stop, ink);
-    tctx.fillStyle = tgrad;
-    tctx.fillRect(0, 0, 128, 256);
-    // Lateral broom-head sweep striations across the polished lane.
-    for (let row = 0; row < 48; row++) {
-      const y = (row / 48) * 256;
-      const tilt = (row % 2 === 0 ? 1 : -1) * 7;
-      tctx.strokeStyle = row % 3 === 0 ? 'rgba(255,255,255,0.52)' : 'rgba(130,182,216,0.34)';
-      tctx.lineWidth = row % 3 === 0 ? 2.2 : 1.4;
-      tctx.beginPath();
-      tctx.moveTo(18, y - tilt);
-      tctx.quadraticCurveTo(64, y + tilt * 0.65, 110, y - tilt * 0.4);
-      tctx.stroke();
+    // Fine curved strokes in a translucent layer of compressed snow.
+    let seed=217;
+    const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    tctx.fillStyle='rgba(211,230,239,.51)';
+    tctx.fillRect(0,0,128,256);
+    for(let i=-2;i<36;i++){
+      const y=i*8, slope=i%2===0?12:-12;
+      for(let k=0;k<5;k++){
+        const offset=y+rand()*5;
+        tctx.strokeStyle='rgba(240,249,255,'+(.06+rand()*.32)+')';
+        tctx.lineWidth=.36+rand()*1.9;
+        tctx.beginPath();
+        tctx.moveTo(9+rand()*22,offset-slope);
+        tctx.quadraticCurveTo(59,offset+10,101+rand()*18,offset+slope);
+        tctx.stroke();
+      }
     }
-    // Fine snow-crystal spray pushed along the outer swept rims.
-    for (let i = 0; i < 240; i++) {
-      const side = i % 2 === 0 ? 10 + ((i * 19) % 24) : 94 + ((i * 17) % 24);
-      const y = (i * 37) % 256;
-      tctx.fillStyle = 'rgba(245,252,255,0.48)';
-      tctx.fillRect(side, y, 2.2, 2.2);
+    const mask=tctx.createLinearGradient(0,0,128,0);
+    for(const [x,a] of [[0,0],[.10,.04],[.26,.69],[.39,1],[.61,1],[.76,.64],[.90,.05],[1,0]])
+      mask.addColorStop(x,'rgba(255,255,255,'+a+')');
+    tctx.globalCompositeOperation='destination-in';
+    tctx.fillStyle=mask;
+    tctx.fillRect(0,0,128,256);
+    tctx.globalCompositeOperation='source-over';
+    for(let i=0;i<620;i++){
+      const x=64+(i%2?1:-1)*(19+rand()*35),y=rand()*256;
+      tctx.fillStyle='rgba(245,252,255,'+(.2+rand()*.76)+')';
+      tctx.beginPath();
+      tctx.arc(x,y,.32+rand()**3*1.6,0,Math.PI*2);
+      tctx.fill();
     }
     const trailTex = new THREE.CanvasTexture(trailCanvas);
     trailTex.wrapS = THREE.ClampToEdgeWrapping;
@@ -266,12 +266,13 @@ class SnowHourglassGame {
     const trailGeo = new THREE.PlaneGeometry(1, 1, 1, maxTrailSegs - 1);
     trailGeo.rotateX(-Math.PI * 0.5);
     const trailMat = new THREE.MeshBasicMaterial({
-      map: trailTex,
+      map: trailTex, vertexColors: true,
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 1, toneMapped:false,
       depthWrite: false,
     });
+    trailGeo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(maxTrailSegs*8),4));
     this.brushRibbon = new THREE.Mesh(trailGeo, trailMat);
     this.brushRibbon.frustumCulled = false;
     trailMat.forceSinglePass = true;
@@ -648,6 +649,31 @@ class SnowHourglassGame {
     this.syncVisualsAndPlaque();
   }
 
+  // Render the frozen end once from above, using the same meshes and ice.
+  captureHouseView() {
+    const panel=document.getElementById('house-view');
+    if(!panel.classList.contains('hidden'))return;
+    const canvas=panel.querySelector('canvas');
+    const S=this.config.SHEET, half=S.halfWidth, span=half*canvas.height/canvas.width;
+    const z=span-S.backBoundaryZ;
+    const overhead=new THREE.OrthographicCamera(-half,half,span,-span,.1,15);
+    overhead.up.set(0,0,-1);
+    overhead.position.set(0,8,z);
+    overhead.lookAt(0,0,z);
+    const r=this.renderer, viewport=r.getViewport(new THREE.Vector4());
+    const ratio=r.getPixelRatio();
+    const scale=Math.min(1,this.canvas.width/canvas.width,this.canvas.height/canvas.height);
+    const w=Math.floor(canvas.width*scale),h=Math.floor(canvas.height*scale);
+    try {
+      r.setViewport(0,0,w/ratio,h/ratio);
+      r.render(this.scene,overhead);
+      canvas.getContext('2d').drawImage(this.canvas,0,this.canvas.height-h,w,h,0,0,canvas.width,canvas.height);
+      panel.classList.remove('hidden');
+    } finally {
+      r.setViewport(viewport);
+    }
+  }
+
   // Replay actual throws before freezing the requested frame.
   setupScreenshotMode(shotName) {
     this.screenshotFrozen = true;
@@ -669,14 +695,14 @@ class SnowHourglassGame {
       const stone = this.physics.launchStone({ id, team, aimAngle: angle, speed, spin, consumeSnow: true });
       this.ensureStoneMesh(stone);
       const dt = this.config.PHYSICS.fixedDt;
-      const maxSteps = Math.floor((stopAtSeconds || this.config.PHYSICS.maxSimSecondsPerShot) / dt);
+      const maxSteps = Math.floor((stopAtSeconds ?? this.config.PHYSICS.maxSimSecondsPerShot) / dt);
       for (let i = 0; i < maxSteps; i++) {
         this.physics.setSweepActive(sweep && i > sweepStartStep && i < sweepEndStep);
         const evs = this.physics.stepFixed(dt, this.physics.world, [], { recordTrail: true, drainSnow: true });
         if (evs.length > 0) this.rules.handlePhysicsEvents(evs);
         if (!stopAtSeconds && !this.physics.isAnyStoneMoving()) break;
       }
-      if (!stopAtSeconds) {
+      if (stopAtSeconds === null) {
         this.physics.setSweepActive(false);
         if (this.physics.isAnyStoneMoving()) throw new Error('Replay shot did not settle');
         replayOutcome = this.rules.onTurnSettled(this.physics.world);
@@ -714,7 +740,13 @@ class SnowHourglassGame {
       const cup=shotName==='cup';
       const mode=cover?'coverA':outside||cup?'coverB':'playAngle';
       let active;
-      if(cover){
+      if(shotName==='delivery'){
+        // The clock for stone travel starts after the 650 ms delivery slide.
+        active=playRealShot('player',-.054,9.25,.75,false,0);
+        this.phase='sliding-player';
+        this.delivery=.19;
+        this.input.setAimParams({angle:-.054,speed:9.25,spin:.75});
+      }else if(cover){
         active=playRealShot('player',-.054,9.25,.75,true,1.16,6,360);
         this.phase='sliding-player';
         this.input.setAimParams({angle:-.054,speed:9.25,spin:.75});
@@ -794,35 +826,35 @@ class SnowHourglassGame {
 
     if(this.delivery>0 && activeStone)
       this.stoneMeshes.get(activeStone.id).position.z+=2*(this.delivery/.65)**2;
-    const rawTrail = world.brushTrail;
-    const trail = rawTrail;
-    const strip = this.brushRibbon.geometry;
-    const points = strip.attributes.position;
-    const uvs = strip.attributes.uv;
-    let accumDist = 0;
-    for (let i = 0; i < trail.length; i++) {
-      const pt = trail[i], prev = trail[i - 1] || pt, next = trail[i + 1] || pt;
-      if (i > 0) accumDist += Math.hypot(pt.x - prev.x, pt.z - prev.z);
-      const dx = (pt.x - prev.x) + (next.x - pt.x) || pt.dirX;
-      const dz = (pt.z - prev.z) + (next.z - pt.z) || pt.dirZ;
-      const uFrac = trail.length > 1 ? i / (trail.length - 1) : 1;
-      const taperStart = Math.min(1, uFrac / 0.24);
-      const taperEnd = Math.min(1, (1 - uFrac) / 0.08 + 0.55);
-      const isSweptPt = pt.intensity > 0.6;
-      const width = (isSweptPt ? 0.42 : 0.02) * Math.sqrt(Math.max(0.25, 1 - pt.age / 5.2)) * taperStart * taperEnd;
-      const k = width / (Math.hypot(dx, dz) || 1);
-      points.setXYZ(i * 2, pt.x - k * dz, 0.046, pt.z + k * dx);
-      points.setXYZ(i * 2 + 1, pt.x + k * dz, 0.046, pt.z - k * dx);
-      uvs.setXY(i * 2, 0, accumDist * 1.25);
-      uvs.setXY(i * 2 + 1, 1, accumDist * 1.25);
+    const trail=world.brushTrail;
+    const strip=this.brushRibbon.geometry;
+    const {position:points,uv:uvs,color:tint}=strip.attributes;
+    let distance=0;
+    for(let i=trail.length-1;i>=0;i--){
+      const pt=trail[i],prev=trail[i-1]||pt,next=trail[i+1]||pt;
+      distance+=Math.hypot(next.x-pt.x,next.z-pt.z);
+      const dx=next.x-prev.x,dz=next.z-prev.z;
+      const swept=pt.intensity>.6;
+      const width=(swept?.66:.24)*(1+.05*Math.sin(distance*10));
+      const fade=Math.exp(-distance/2.35-pt.age*.7)*Math.min(1,i/3);
+      const alpha=fade*(swept?1:.26);
+      const k=width/(Math.hypot(dx,dz)||1);
+      for(let side=0;side<2;side++){
+        const vertex=i*2+side,offset=side? k:-k;
+        points.setXYZ(vertex,pt.x+offset*dz,.046,pt.z-offset*dx);
+        uvs.setXY(vertex,side,(pt.z+pt.x*.1)*.5);
+        tint.setXYZW(vertex,1,1,1,alpha);
+      }
     }
+    tint.needsUpdate=true;
     strip.setDrawRange(0, Math.max(0, trail.length - 1) * 6);
     points.needsUpdate = true;
     uvs.needsUpdate = true;
 
     const isSweepingVis = world.sweepActive && activeStone && activeStone.state === 'active';
     const crewTime=this.screenshotFrozen?1.55:performance.now()/1000;
-    const crewDt=this.screenshotFrozen && isSweepingVis?1.81:dt;
+    const crewDt=this.screenshotFrozen && this.delivery>0 ? .65-this.delivery :
+      this.screenshotFrozen && isSweepingVis ? 1.81 : dt;
     this.crew.userData.update(this.phase,activeStone,isSweepingVis,crewTime,crewDt,world.stones);
     if (!this.screenshotFrozen && !this.delivery && activeStone?.state==='active' && maxSpeed>1.2 && !this.hud.isAnyModalOpen()){
       this.chips=(this.chips||0)+dt*38;
@@ -1202,7 +1234,8 @@ class SnowHourglassGame {
       const inset=Math.max(28,w*.042);
       this.hud.setCoverCallouts({
         cleanHud:this.screenshotFrozen,
-        sink:{targetX:x,targetY:y,tagX:inset,tagY:h*.265,alignRight:false},
+        sink:{targetX:x,targetY:y,tagX:inset,tagY:h*(isCoverB?.265:.304),
+          flank:this.cameraCtrl.mode==='coverA',alignRight:false},
         snow:{targetX:w*.51,targetY:h*(isCoverB?.57:aiming?.758:.894),
           tagX:w-inset,tagY:h*(aiming?.718:.83),alignRight:true},
       });
@@ -1211,6 +1244,7 @@ class SnowHourglassGame {
       if(this.screenshotFrozen)this.hud.el.hudRoot.classList.add('cover-clean');
     }
     const baking=this.renderer.shadowMap.needsUpdate;
+    if(this.cameraCtrl.mode==='coverA')this.captureHouseView();
     if(eye.z>22){
       this.renderer.info.autoReset=false;
       this.renderer.info.reset();

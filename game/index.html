@@ -55,7 +55,12 @@
     <div id="event-toast" class="event-toast" role="status" aria-live="polite"></div>
 
     <div id="cover-callouts" class="cover-callouts hidden" aria-hidden="true">
+      <div id="house-view" class="hidden">
+        <canvas width="420" height="504"></canvas>
+        <span>HOUSE</span>
+      </div>
       <svg id="callout-svg" viewBox="0 0 1280 800" preserveAspectRatio="none">
+        <use href="#callout-line-sink" class="sink-outline"></use>
         <polyline id="callout-line-sink" class="callout-line sink" fill="none" stroke-linejoin="round"></polyline>
         <circle id="callout-dot-sink" class="callout-dot sink" cx="0" cy="0" r="5"></circle>
         <line id="callout-line-snow" class="callout-line snow" x1="0" y1="0" x2="0" y2="0"></line>

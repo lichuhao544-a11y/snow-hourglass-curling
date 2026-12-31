@@ -110,8 +110,14 @@ class HourglassCameraController {
       look.set(0.0, -10.8, 0.0);
     } else if (mode === 'playAngle') {
       // Distinct angled rink perspective for alternate-world play screenshot (avoids duplicating the cover's centered overhead framing).
-      pos.set(3.5, 6.6, 8.7);
-      look.set(0, 0, .9);
+      if(context.activeStone){
+        const z=context.activeStone.z;
+        pos.set(-1.16,1.08,z+2.20);
+        look.set(.075,.41,z+.31);
+      }else{
+        pos.set(3.5,6.6,8.7);
+        look.set(0,0,.9);
+      }
     } else if(mode==='drop'){
       const H=this.config.HOURGLASS;
       const p=smoothstep01(((context.dropProgress||0)-.42)/.58);

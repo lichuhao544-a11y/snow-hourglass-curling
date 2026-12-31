@@ -392,10 +392,12 @@ class HourglassHudController {
       if(lineEl===this.el.calloutLineSink){
         // Approach from above the house, clear of the guard line.
         const x=cfg.targetX,y=cfg.targetY;
-        const elbow=Math.max(h*.16,y-h*.085);
-        lineEl.setAttribute('points',[
-          [anchorX,anchorY],[anchorX+(x-anchorX)*.55,elbow],[x,elbow],[x,y]
-        ].map(p=>p.map(Math.round).join(',')).join(' '));
+        const elbow=Math.max(h*.148,y-h*.078);
+        const path=cfg.flank ? [
+          [anchorX,anchorY],[x-h*.224,anchorY],[x-h*.224,elbow+18],
+          [x-h*.224+18,elbow],[x,elbow],[x,y]
+        ] : [[anchorX,anchorY],[anchorX+(x-anchorX)*.44,elbow],[x,elbow],[x,y]];
+        lineEl.setAttribute('points',path.map(p=>p.map(Math.round).join(',')).join(' '));
       }else{
         lineEl.setAttribute('x1', String(Math.round(anchorX)));
         lineEl.setAttribute('y1', String(Math.round(anchorY)));

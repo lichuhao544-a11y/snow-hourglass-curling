@@ -100,7 +100,18 @@ body,button,input,select{font-variant-numeric:tabular-nums}
 .cover-callouts{position:fixed;inset:0;pointer-events:none;z-index:12}
 #callout-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .callout-line{stroke-width:2.4;stroke-linecap:round;filter:drop-shadow(0 2px 4px rgba(0,0,0,.85))}
-.callout-line.sink{stroke:#ffd982}
+.sink-outline{stroke:#14232c;stroke-width:5.6px;opacity:.86}
+#callout-line-sink{stroke:inherit;stroke-width:inherit;filter:none}
+#callout-svg{stroke:#ffdf91;stroke-width:2.6px}
+#callout-dot-sink{stroke-width:2.8px}
+#house-view{position:absolute;right:4.2%;bottom:23%;width:min(19vw,29vh);
+ border:2px solid #d8b779;border-radius:14px;background:#15242d;
+ box-shadow:0 6px 20px #06131f80,0 0 0 1px #302916;overflow:hidden;padding:3px}
+#house-view canvas{width:100%;display:block;border-radius:10px}
+#house-view span{position:absolute;top:0;left:50%;transform:translateX(-50%);
+ font:800 clamp(10px,1.16vw,18px)/1.5 var(--font-sans);letter-spacing:.16em;
+ color:#fff0cf;background:#17272f;border:1px solid #d8b779;border-top:0;
+ padding:0 1.05em .08em 1.21em;border-radius:0 0 8px 8px}
 .callout-line.snow{stroke:#bce8ff}
 .callout-dot{stroke:#101922;stroke-width:2;filter:drop-shadow(0 1px 4px rgba(0,0,0,.9))}
 .callout-dot.sink{fill:#ffe08c}
@@ -119,7 +130,7 @@ body,button,input,select{font-variant-numeric:tabular-nums}
 .callout-tag{font-size:clamp(10px,1.28vw,18px);padding:.48em .76em;letter-spacing:.035em}
 .callout-line{stroke-width:1.7}
 @media(max-width:930px){
-  .callout-tag{max-width:36vw;white-space:normal}
+  .callout-tag{width:max-content;max-width:36vw;white-space:normal}
   #hud-root:not(.in-flight) #hud-turn-banner{bottom:22vh;font-size:10px}
 }
 
