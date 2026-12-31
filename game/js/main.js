@@ -229,14 +229,14 @@ class SnowHourglassGame {
     // Fine curved strokes in a translucent layer of compressed snow.
     let seed=217;
     const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-    tctx.fillStyle='rgba(211,230,239,.51)';
+    tctx.fillStyle='rgba(222,241,250,.69)';
     tctx.fillRect(0,0,128,256);
     for(let i=-2;i<36;i++){
       const y=i*8, slope=i%2===0?12:-12;
       for(let k=0;k<5;k++){
         const offset=y+rand()*5;
-        tctx.strokeStyle='rgba(240,249,255,'+(.06+rand()*.32)+')';
-        tctx.lineWidth=.36+rand()*1.9;
+        tctx.strokeStyle='rgba(249,253,255,'+(.16+rand()*.48)+')';
+        tctx.lineWidth=.52+rand()*2.25;
         tctx.beginPath();
         tctx.moveTo(9+rand()*22,offset-slope);
         tctx.quadraticCurveTo(59,offset+10,101+rand()*18,offset+slope);
@@ -244,7 +244,7 @@ class SnowHourglassGame {
       }
     }
     const mask=tctx.createLinearGradient(0,0,128,0);
-    for(const [x,a] of [[0,0],[.10,.04],[.26,.69],[.39,1],[.61,1],[.76,.64],[.90,.05],[1,0]])
+    for(const [x,a] of [[0,0],[.08,.04],[.22,.65],[.395,1],[.605,1],[.78,.65],[.92,.04],[1,0]])
       mask.addColorStop(x,'rgba(255,255,255,'+a+')');
     tctx.globalCompositeOperation='destination-in';
     tctx.fillStyle=mask;
@@ -252,9 +252,9 @@ class SnowHourglassGame {
     tctx.globalCompositeOperation='source-over';
     for(let i=0;i<620;i++){
       const x=64+(i%2?1:-1)*(19+rand()*35),y=rand()*256;
-      tctx.fillStyle='rgba(245,252,255,'+(.2+rand()*.76)+')';
+      tctx.fillStyle='rgba(245,252,255,'+(.37+rand()*.63)+')';
       tctx.beginPath();
-      tctx.arc(x,y,.32+rand()**3*1.6,0,Math.PI*2);
+      tctx.arc(x,y,.41+rand()**3*1.85,0,Math.PI*2);
       tctx.fill();
     }
     const trailTex = new THREE.CanvasTexture(trailCanvas);
@@ -835,8 +835,11 @@ class SnowHourglassGame {
       distance+=Math.hypot(next.x-pt.x,next.z-pt.z);
       const dx=next.x-prev.x,dz=next.z-prev.z;
       const swept=pt.intensity>.6;
-      const width=(swept?.66:.24)*(1+.05*Math.sin(distance*10));
-      const fade=Math.exp(-distance/2.35-pt.age*.7)*Math.min(1,i/3);
+      const shoulder=swept?.44+.56*THREE.MathUtils.smoothstep(distance,0,.42):1;
+      const width=(swept?.73:.24)*shoulder*(1+.05*Math.sin(distance*10));
+      // Freshly brushed ice reflects the sky until snow settles back over it.
+      const reach=swept?4.6:2.35;
+      const fade=Math.exp(-distance/reach-pt.age*.7)*Math.min(1,i/3);
       const alpha=fade*(swept?1:.26);
       const k=width/(Math.hypot(dx,dz)||1);
       for(let side=0;side<2;side++){

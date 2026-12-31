@@ -129,19 +129,34 @@
     stamp.name='Rink • skate shadows';root.add(stamp);
     // Anchor two small fans of powder to the moving broom heads, in crew space.
     const grains=new T.InstancedMesh(new T.OctahedronGeometry(1),
-      new T.MeshBasicMaterial({color:0xeff8ff,transparent:true,opacity:.83,depthWrite:false}),96);
+      new T.MeshBasicMaterial({color:0xf8fcff,toneMapped:false,transparent:true,opacity:.99,depthWrite:false}),96);
     grains.name='Brushed powder';
     grains.frustumCulled=false;
     grains.renderOrder=5;
     root.add(grains);
+    // A fine low plume sits under the larger airborne grains at each brush.
+    const mist=new T.InstancedMesh(new T.PlaneGeometry(.84,.54),
+      new T.MeshBasicMaterial({map:paint(64,64,c=>{
+        const g=c.createRadialGradient(32,32,0,32,32,32);
+        g.addColorStop(0,'#faffffae');
+        g.addColorStop(.45,'#e6f7ff62');
+        g.addColorStop(1,'#d9efff00');
+        c.fillStyle=g;c.fillRect(0,0,64,64);
+      }),toneMapped:false,transparent:true,depthWrite:false}),2);
+    mist.frustumCulled=false;
+    mist.renderOrder=4;
+    root.add(mist);
     const dustMatrix=new T.Matrix4(),contact=v(0,0,0);
     function dust(body,pair,side,t){
       body.updateMatrix();
       pair.updateMatrix();
       contact.set(-side*.61,.034,.428).applyMatrix4(body.matrix).applyMatrix4(pair.matrix);
+      dustMatrix.makeRotationX(-.84);
+      dustMatrix.setPosition(contact.x,.075,contact.z+.126);
+      mist.setMatrixAt(side<0?0:1,dustMatrix);
       for(let j=0;j<48;j++){
         const u=(t*3.15+j*.618034)%1;
-        const size=(.008+.015*(.5+.5*Math.sin(j*31)))*(1-u*.58);
+        const size=(.012+.021*(.5+.5*Math.sin(j*31)))*(1-u*.46);
         dustMatrix.makeScale(size,size*.87,size);
         dustMatrix.setPosition(contact.x+Math.sin(j*45)*(.1+.26*u)+side*u*.14,
           .04+u*(1-u)*(.32+.72*(.5+.5*Math.sin(j*11))),
@@ -201,7 +216,11 @@
       }
       stamp.instanceMatrix.needsUpdate=true;
       grains.visible=grains.count>0;
-      if(grains.visible)grains.instanceMatrix.needsUpdate=true;
+      mist.visible=grains.visible;
+      if(grains.visible){
+        grains.instanceMatrix.needsUpdate=true;
+        mist.instanceMatrix.needsUpdate=true;
+      }
     }
     root.userData.update=update;
     return root;
