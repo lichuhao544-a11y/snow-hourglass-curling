@@ -143,7 +143,6 @@ class CurlingPhysicsEngine {
   launchStone(shot) {
     const cfg = this.config;
     const teamCfg = cfg.TEAMS[shot.team];
-    // Reverse the launch direction for the opposite end.
     const side = teamCfg.side;
     const speed = Math.max(cfg.PHYSICS.minLaunchSpeed, Math.min(cfg.PHYSICS.maxLaunchSpeed, shot.speed));
     const clampedAngle = Math.max(-cfg.PHYSICS.maxAimAngleRad, Math.min(cfg.PHYSICS.maxAimAngleRad, shot.aimAngle));
@@ -262,16 +261,6 @@ class CurlingPhysicsEngine {
         let speed = Math.hypot(s.vx, s.vz);
         const isSweepingThis = canSweepNow && activeStone && s.id === activeStone.id;
 
-        const distToHole = Math.hypot(s.x, s.z);
-        if (distToHole > 0.002 && distToHole < P.suctionRadius && speed < P.suctionMaxSpeed) {
-          const speedFactor = 1.0 - speed / P.suctionMaxSpeed;
-          const distFactor = 1.0 - distToHole / P.suctionRadius;
-          const pull = P.suctionStrength * (0.35 + 0.65 * distFactor) * (0.35 + 0.65 * speedFactor);
-          s.vx += (-s.x / distToHole) * pull * subDt;
-          s.vz += (-s.z / distToHole) * pull * subDt;
-          speed = Math.hypot(s.vx, s.vz);
-        }
-
         if (speed > P.stopSpeed) {
           anySliding = true;
           const dirX = s.vx / speed;
@@ -351,49 +340,13 @@ class CurlingPhysicsEngine {
 
   resolveWallBounds(stone, events) {
     const S = this.config.SHEET;
-    const P = this.config.PHYSICS;
-    const maxX = S.halfWidth - S.stoneRadius - S.wallBuffer;
-    const maxZ = S.halfLength - S.stoneRadius - S.wallBuffer;
-    let hitWall = false;
-    let impactSpeed = 0;
-
-    if (stone.x > maxX) {
-      stone.x = maxX;
-      impactSpeed = Math.max(impactSpeed, Math.abs(stone.vx));
-      stone.vx = -Math.abs(stone.vx) * P.wallRestitution;
-      stone.vz *= 0.88;
-      hitWall = true;
-    } else if (stone.x < -maxX) {
-      stone.x = -maxX;
-      impactSpeed = Math.max(impactSpeed, Math.abs(stone.vx));
-      stone.vx = Math.abs(stone.vx) * P.wallRestitution;
-      stone.vz *= 0.88;
-      hitWall = true;
-    }
-
-    if (stone.z > maxZ) {
-      stone.z = maxZ;
-      impactSpeed = Math.max(impactSpeed, Math.abs(stone.vz));
-      stone.vz = -Math.abs(stone.vz) * P.wallRestitution;
-      stone.vx *= 0.88;
-      hitWall = true;
-    } else if (stone.z < -maxZ) {
-      stone.z = -maxZ;
-      impactSpeed = Math.max(impactSpeed, Math.abs(stone.vz));
-      stone.vz = Math.abs(stone.vz) * P.wallRestitution;
-      stone.vx *= 0.88;
-      hitWall = true;
-    }
-
-    if (hitWall && impactSpeed > 0.45) {
-      events.push({
-        type: 'wallHit',
-        stoneId: stone.id,
-        team: stone.team,
-        x: stone.x,
-        z: stone.z,
-        intensity: Math.min(1, impactSpeed / 7.5),
-      });
+    const short = stone.z + S.stoneRadius >= S.hogLineZ &&
+      Math.hypot(stone.vx, stone.vz) <= this.config.PHYSICS.stopSpeed;
+    if (short || Math.abs(stone.x) + S.stoneRadius >= S.halfWidth ||
+        stone.z < -S.backBoundaryZ - S.stoneRadius) {
+      stone.state = 'out';
+      stone.vx = stone.vz = 0;
+      events.push({ type: 'out', stoneId: stone.id, short });
     }
   }
 
@@ -462,10 +415,12 @@ class CurlingPhysicsEngine {
 
   evaluateHoleSink(stone, subDt, world, events) {
     const P = this.config.PHYSICS;
+    if (world.sunkHistory.length || stone.state !== "active") { stone.sinkHoldTimer = 0; return; }
     const dist = Math.hypot(stone.x, stone.z);
     const speed = Math.hypot(stone.vx, stone.vz);
 
     if (dist <= P.sinkRadius) {
+      if (stone.crossedFast) return;
       if (speed <= P.sinkMaxSpeed) {
         stone.sinkHoldTimer += subDt;
 
@@ -498,7 +453,9 @@ class CurlingPhysicsEngine {
       } else {
 
         stone.sinkHoldTimer = 0;
-        if (stone.skimCooldown <= 0) {
+        // Wait for closest approach before declaring a miss.
+        if (stone.x * stone.vx + stone.z * stone.vz >= 0) {
+          stone.crossedFast = true;
           stone.skimCooldown = 0.45;
           stone.skimVisualTimer = 0.28;
           stone.vx *= P.skimSpeedRetention;
@@ -515,15 +472,15 @@ class CurlingPhysicsEngine {
       }
     } else {
 
+      stone.crossedFast = false;
       stone.sinkHoldTimer = Math.max(0, stone.sinkHoldTimer - subDt * 3.0);
     }
   }
 
   simulateShot(shot, options = {}) {
-    const simWorld = clonePhysicsWorld(this.world);
+    const simWorld = clonePhysicsWorld(options.practice ? { ...this.world, stones: [], sunkHistory: [{}] } : this.world);
     const cfg = this.config;
     const teamCfg = cfg.TEAMS[shot.team];
-    // Reverse the launch direction for the opposite end.
     const side = teamCfg.side;
     const speed = Math.max(cfg.PHYSICS.minLaunchSpeed, Math.min(cfg.PHYSICS.maxLaunchSpeed, shot.speed));
     const clampedAngle = Math.max(-cfg.PHYSICS.maxAimAngleRad, Math.min(cfg.PHYSICS.maxAimAngleRad, shot.aimAngle));
@@ -541,6 +498,10 @@ class CurlingPhysicsEngine {
       spin,
     );
     simWorld.stones.push(stone);
+    if (options.drainSnow !== false) {
+      const scale = this.getLevelPhysics(simWorld.levelIndex).drainScale ?? 1;
+      simWorld.snowLevel = Math.max(0, simWorld.snowLevel - cfg.RULES.snowDrainPerShot * scale);
+    }
     simWorld.activeStoneId = stone.id;
     simWorld.sweepEnergyLeft = cfg.PHYSICS.sweepEnergyMax;
 
@@ -564,7 +525,7 @@ class CurlingPhysicsEngine {
 
       this.stepFixed(dt, simWorld, events, {
         recordTrail: false,
-        drainSnow: options.drainSnow === true,
+        drainSnow: options.drainSnow !== false,
       });
 
       if (path && step % 6 === 0 && stone.state === 'active') {

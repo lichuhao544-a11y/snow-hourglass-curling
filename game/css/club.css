@@ -109,3 +109,22 @@ body,button,input,select{font-variant-numeric:tabular-nums}
 .callout-tag.sink{background:linear-gradient(135deg,rgba(26,22,16,.93),rgba(44,31,14,.94));border:1.5px solid #ffd982;color:#ffefc2}
 .callout-tag.snow{background:linear-gradient(135deg,rgba(14,29,40,.93),rgba(19,43,58,.94));border:1.5px solid #a9e0ff;color:#e6f7ff}
 #hud-root.cover-clean #hud-turn-banner,#hud-root.cover-clean .icon-toolbar{display:none}
+
+/* Keep the central snow stream clear between the two control groups. */
+#hud-root:not(.in-flight) #hud-turn-banner{
+  left:4.2vw;bottom:17vh;transform:none;max-width:32vw;text-align:left;white-space:normal
+}
+.club-side .score-box b,.club-event,.club-team small{font-variant-numeric:tabular-nums}
+.club-side .score-box{min-width:57px}
+.callout-tag{font-size:clamp(10px,1.28vw,18px);padding:.48em .76em;letter-spacing:.035em}
+.callout-line{stroke-width:1.7}
+@media(max-width:930px){
+  .callout-tag{max-width:36vw;white-space:normal}
+  #hud-root:not(.in-flight) #hud-turn-banner{bottom:22vh;font-size:10px}
+}
+
+#hud-root.aim-deck::before{
+  content:"";position:absolute;pointer-events:none;z-index:-1;inset:auto 0 0;
+  height:calc(clamp(101px,15vh,130px) + 32px);
+  background:linear-gradient(to bottom,transparent,#251b18 31px,#14232b 36px,#0c151c);
+}

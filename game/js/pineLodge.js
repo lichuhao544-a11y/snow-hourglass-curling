@@ -365,7 +365,7 @@
       let x=pos.getX(j),z=pos.getZ(j);
       const d=Math.hypot(x,z), scale=Math.min(1,R/(d||1));
       x*=scale;z*=scale;
-      const gap=Math.max(Math.abs(x)-S.halfWidth,Math.abs(z)-S.halfLength);
+      const gap=Math.max(Math.abs(x)-S.halfWidth,(z>0?0:Math.abs(z))-S.halfLength);
       const swell=.025*Math.sin(x*2.3+z*.7)+.019*Math.cos(x*1.2-z*3.3)+.01*Math.cos(z*6+x*4);
       const rise=Math.min(1,Math.max(0,(d-R*.76)/3.76));
       const y=Math.min(.08+swell+.42*rise**2,.64*gap-.025);
@@ -524,7 +524,90 @@
     }else{
       sites=art.workshops.layout(levelConfig,trees,lamps);
     }
+    // The extended approach only exists inside the glass.
+    const lane=new T.Group();
+    root.add(lane);
+    root.userData.lane=lane;
+    const box=(x,y,z,w,h,d,color)=>{
+      const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshPhongMaterial({color,shininess:52}));
+      mesh.position.set(x,y,z);
+      lane.add(mesh);
+      return mesh;
+    };
+    const start=S.halfLength+.109, end=S.deliveryZ+10;
     const frost=frozenLake(root,levelConfig,materials);
+    const house=root.children.find(o=>o.isMesh && o.geometry===frost.geometry && o!==frost);
+    const iceAtlas=house.material.map.image;
+    // Match the exact edge pixels and lighting at the house join.
+    const map=paint(1024,2880,c=>{
+      const y=z=>2880*(z-start)/(end-start);
+      c.drawImage(iceAtlas,0,iceAtlas.height-1,1024,1,0,0,1024,2880);
+      const wash=c.createLinearGradient(0,0,0,850);
+      wash.addColorStop(0,'rgba(116,165,199,0)');
+      wash.addColorStop(1,'#7faaca');
+      c.fillStyle=wash;c.fillRect(0,0,1024,2880);
+      const rand=seeded(313);
+      for(let i=0;i<19000;i++){
+        c.fillStyle=i%3?'#edfbff42':'#28466422';
+        c.fillRect(1024*rand(),2880*rand(),rand()*4,rand()*3);
+      }
+      c.lineWidth=1;
+      for(let i=0;i<2600;i++){
+        const x=1024*rand(),z=2880*rand();
+        c.strokeStyle='#effaff42';c.beginPath();c.moveTo(x,z);
+        c.lineTo(x+70*(rand()-.5),z+rand()*210);c.stroke();
+      }
+      c.fillStyle='#23466690';
+      for(let i=0;i<2880;i+=26)c.fillRect(510,i,4,14);
+      c.fillRect(0,y(S.deliveryZ),1024,6);
+      for(const x of [14,1006]){
+        c.fillStyle='#ebf8ffad';c.fillRect(x,0,5,2880);
+      }
+    });
+    map.encoding=house.material.map.encoding;map.anisotropy=8;
+    const plane=new T.PlaneGeometry(2*S.halfWidth+.218,end-start).rotateX(-PI/2);
+    const deck=new T.Mesh(plane,house.material.clone());
+    deck.material.map=map;deck.receiveShadow=true;
+    deck.position.z=(start+end)/2;lane.add(deck);
+    const film=new T.Mesh(plane,frost.material);
+    film.position.copy(deck.position);film.position.y=.008;lane.add(film);
+    const huts=[],pines=[],lights=[];
+    for(const side of [-1,1]){
+      const hx=.56+side*.2,hz=S.deliveryZ+2.94;
+      box(hx,.027,hz,.36,.054,.48,0x987046);
+      box(hx,.095,hz,.31,.1,.4,0x142336).rotation.x=-.26;
+      for(let i=-2;i<=2;i++)box(hx,.15+i*.019,hz+i*.073,.29,.017,.023,0x536575);
+      box(side*9,-.14,22,9.4,.34,24,0xe5f2ff);
+      for(let z=11;z<32;z+=2){
+        box(side*4.92,.47,z,.13,.94,.13,0x663924);
+        box(side*4.92,.7,z,.12,.13,2,0x996040);
+        box(side*4.92,.79,z,.14,.05,2,0xffffff);
+        pines.push(move(side*(6+r()*3),.06,z,r()*TAU,.55+r()*.38));
+      }
+      for(const z of [14,21,28]){
+        lights.push({x:side*5.36,y:.07,z,yaw:side*1.56,height:3.45});
+        huts.push(move(side*10,.05,z+side,-side*1.57,.81));
+        box(side*11,6,z,.57,12,.57,0x754328);
+      }
+    }
+    buildLodges(lane,huts,materials);
+    firGrove(lane,pines,materials);
+    lane.add(art.workshops.lanternRow(levelConfig.palette,lights));
+    const arch=new T.Mesh(new T.CylinderGeometry(12,12,42,48,1,true,PI/2,PI),
+      new T.MeshPhongMaterial({side:T.DoubleSide,transparent:true,opacity:.13,depthWrite:false,color:0xa6dcff}));
+    arch.rotation.x=PI/2;arch.position.z=13;lane.add(arch);
+    const grains=new T.BufferGeometry();
+    const dust=new Float32Array(420*3);
+    for(let i=0;i<dust.length;i+=3){
+      dust[i]=(r()-.5)*.21;dust[i+1]=r()*11;dust[i+2]=(r()-.5)*.21;
+    }
+    grains.setAttribute('position',new T.BufferAttribute(dust,3));
+    const stream=new T.Points(grains,new T.PointsMaterial({color:0xffffff,size:.055}));
+    lane.add(stream);
+    animations.push(t=>{
+      for(let i=1;i<dust.length;i+=3)dust[i]=(i*.317+t* -3.7%11+11)%11;
+      grains.attributes.position.needsUpdate=true;
+    });
     buildLodges(root,sites,materials);
     const roofSnow=root.getObjectByName('Lodges • snow'),shore=root.getObjectByName('Lakeshore • powder');
     firGrove(root,trees,materials);
@@ -567,6 +650,9 @@
     root.userData={...root.userData,levelId:levelConfig.id,animators:animations,setSnow(t){
       if(previous===t)return;
       previous=t;
+
+      stream.visible=t>0;
+      grains.setDrawRange(0,Math.ceil(420*t));
       art.setSnowThickness(row,t);
       landmark?.snow(t);
       frost.material.opacity=t*.216;

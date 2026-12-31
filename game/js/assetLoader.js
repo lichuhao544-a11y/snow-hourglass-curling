@@ -184,9 +184,6 @@ function createIceSheetCanvasTexture(config, levelConfig) {
   };
   drawCrossLine(0, 'rgba(25, 52, 78, 0.40)', 4);
   drawCrossLine(S.hogLineZ, 'rgba(180, 62, 54, 0.58)', 7);
-  drawCrossLine(-S.hogLineZ, 'rgba(180, 62, 54, 0.58)', 7);
-  drawCrossLine(S.deliveryZ, 'rgba(47, 111, 159, 0.65)', 5);
-  drawCrossLine(-S.deliveryZ, 'rgba(168, 59, 54, 0.65)', 5);
 
   const cx = W * 0.5;
   const cy = H * 0.5;
@@ -216,22 +213,12 @@ function createIceSheetCanvasTexture(config, levelConfig) {
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.arc(cx, cy, scaleR(config.PHYSICS.suctionRadius), 0, Math.PI * 2);
+  ctx.arc(cx, cy, scaleR(config.PHYSICS.approachRadius), 0, Math.PI * 2);
   ctx.setLineDash([12, 10]);
   ctx.lineWidth = 4;
   ctx.strokeStyle = 'rgba(255, 214, 138, 0.68)';
   ctx.stroke();
   ctx.setLineDash([]);
-
-  ctx.font = 'bold 47px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(25, 58, 92, 0.65)';
-  ctx.fillText('1 PT', cx, cy - rOuter + 44);
-  ctx.fillText('1 PT', cx, cy + rOuter - 44);
-  ctx.fillStyle = 'rgba(145, 36, 30, 0.72)';
-  ctx.fillText('2 PTS', cx, cy - rInner + 38);
-  ctx.fillText('2 PTS', cx, cy + rInner - 38);
 
   ctx.beginPath();
   ctx.arc(cx, cy, rHole + 10, 0, Math.PI * 2);
@@ -279,7 +266,7 @@ function createIceSheetCanvasTexture(config, levelConfig) {
 
   ctx.strokeStyle = 'rgba(235, 245, 255, 0.55)';
   ctx.lineWidth = 14;
-  ctx.strokeRect(8, 8, W - 16, H - 16);
+  ctx.strokeRect(8, 8, W - 16, H + 16);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.anisotropy = 8;

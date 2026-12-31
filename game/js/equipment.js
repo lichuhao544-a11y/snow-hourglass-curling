@@ -107,9 +107,9 @@
     for(const team of Object.keys(kit)){
       const dir=team==='player'?1:-1;
       const skip=athlete(team,'skip',dir,fabric);
-      skip.position.set(dir*(S.halfWidth-.27),0,-dir*S.outerRingRadius*.78);
+      skip.position.set(dir*(S.halfWidth+.24),0,-dir*S.outerRingRadius*.78);
       const thrower=athlete(team,'deliver',dir,fabric);
-      thrower.rotation.y=dir>0?PI:0;
+      thrower.rotation.y=PI;
       const pair=new T.Group();
       for(const s of [-1,1]){
         const person=athlete(team,'sweep',s,fabric);
@@ -129,7 +129,7 @@
     stamp.name='Rink • skate shadows';root.add(stamp);
     const feet=new T.Matrix4();
     let age=0,last=null;
-    function update(phase,active,sweeping,t,dt){
+    function update(phase,active,sweeping,t,dt,stones=[]){
       const sliding=phase.startsWith('sliding');
       const current=sliding?active?.team:phase==='ai-think'?'ai':phase==='player-aim'?'player':null;
       if(last!==active){age=0;last=active;}
@@ -140,19 +140,28 @@
         skip.visible=!!current;
         skip.rotation.y=-dir*1.25+(own?.23*Math.sin(t*3.6):0);
         skip.rotation.z=own?.054*Math.cos(t*4):0;
-        thrower.visible=own&&(!sliding||(age<.93 && dir*active.z>S.deliveryZ-3.4));
-        const release=sliding?Math.min(1,age/.93):0;
-        thrower.position.set(dir*.18,0,dir*(S.deliveryZ+.66-1.44*release*(2-release)));
-        thrower.rotation.x=dir*(.02*Math.sin(t*4)-release*.19);
-        pair.visible=!!(own&&sweeping);
+        thrower.visible=own&&(!sliding||age<1.21);
+        const push=sliding?Math.min(1,age/.65):0;
+        const rise=sliding?T.MathUtils.smoothstep(age,.65,1.4):0;
+        thrower.rotation.y=PI+.66;
+        thrower.position.set(.56,0,S.deliveryZ+.42+2*(1-push)**2-rise*.9);
+        thrower.rotation.x=.06*(1-push)-rise*.52;
+        thrower.scale.y=.96+.26*rise;
+        pair.visible=!!(own&&sliding&&age>.65&&active.state==='active'&&active.z>-.6);
         if(pair.visible){
-          pair.position.set(active.x,0,active.z);
-          pair.rotation.y=Math.atan2(active.vx,active.vz);
+          // Pull the runners to the boards before the first stationary rock.
+          const front=stones.reduce((z,s)=>s!==active && s.state==='active'?Math.max(z,s.z):z,0);
+          const clear=1-T.MathUtils.smoothstep(active.z-front,2.4,5.4);
+          pair.position.set(active.x*(1-clear),0,active.z);
+          pair.rotation.y=PI+Math.atan2(-active.vx,-active.vz)*(1-clear);
           pair.children.forEach((body,i)=>{
             const s=i===0?-1:1;
-            body.position.z=.54+s*.14*Math.sin(25*t);
+            body.position.z=.94+s*.14*Math.sin(13*t);
+            body.position.y=.035*Math.abs(Math.sin(12*t));
+            body.position.x=s*T.MathUtils.lerp(sweeping?1.01:1.19,4.36,clear);
+            body.rotation.x=sweeping?0:-.28;
             body.rotation.z=s*.074*Math.cos(t*25);
-            body.rotation.y=s*.22*Math.sin(t*25);
+            body.rotation.y=s*(sweeping?.36:.04)*Math.sin(t*25);
           });
         }
         for(const skater of [skip,thrower,...pair.children]){
@@ -172,6 +181,7 @@
     return root;
   };
   shop.placeStone=function(mesh,s,mound){
+    mesh.visible=s.state!=='out';
     const falling=s.state==='sinking'||s.state==='sunk';
     mesh.userData.contact.visible=!falling;
     mesh.rotation.set(0,s.angle||0,0);

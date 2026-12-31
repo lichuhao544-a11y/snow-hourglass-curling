@@ -18,20 +18,30 @@ function pass(name, detail) {
 {
   const phys = new CurlingPhysicsEngine(CONFIG);
   phys.resetWorld(0, 1.0);
-  const drawSpeed = estimateSpeedForDistance(CONFIG.SHEET.deliveryZ * 0.99, 1.0, phys.getLevelPhysics(0), CONFIG);
+  const drawSpeed = new CurlingAiSkip(phys, CONFIG).suggestPresetAim('button','player',phys.world).speed;
 
   const slowSim = phys.simulateShot({ id: 'slow', team: 'player', aimAngle: 0, speed: drawSpeed, spin: 0 });
   const medSim = phys.simulateShot({ id: 'med', team: 'player', aimAngle: 0, speed: drawSpeed + 1.45, spin: 0 });
-  const fastSim = phys.simulateShot({ id: 'fast', team: 'player', aimAngle: 0, speed: 9.8, spin: 0 });
+  const fastSim = phys.simulateShot({ id: 'fast', team: 'player', aimAngle: 0, speed: 13.6, spin: 0 });
 
   assert.equal(slowSim.sunk, true);
+  assert.equal(slowSim.skimmed,false);
+  phys.world=slowSim.world;
+  const next=new CurlingAiSkip(phys,CONFIG).suggestPresetAim('button','ai',phys.world);
+  const second=phys.simulateShot(next);
+  assert.equal(second.sunk,false);
+  assert.equal(second.world.sunkHistory.length,1);
+  assert.ok(second.finalDist<CONFIG.PHYSICS.sinkRadius);
   assert.equal(medSim.sunk, false);
   assert.equal(medSim.skimmed, true);
   assert.equal(fastSim.sunk, false);
   assert.equal(fastSim.skimmed, true);
   pass(
     `Sink gate`,
-    `Draw sinks, medium and fast shots skim`,
+    [slowSim,medSim,fastSim].map(sim=>{
+      const ev=sim.events.find(e=>['sink','skimHole'].includes(e.type));
+      return (ev.speedAtSink??ev.speedAtHole).toFixed(3)+' m/s '+ev.type;
+    }).join(', '),
   );
 }
 
@@ -108,104 +118,22 @@ function pass(name, detail) {
 }
 
 {
-  const phys = new CurlingPhysicsEngine(CONFIG);
   const rules = new MatchRulesController(CONFIG);
-  rules.resetMatch({ levelIndex: 0, initialHammer: 'player' });
-  phys.resetWorld(0, 0.0);
-
-  rules.end.throwsTaken = { player: 8, ai: 8 };
-  const tb1 = rules.onTurnSettled(phys.world);
-  assert.equal(tb1.action, 'start-tiebreaker');
-  assert.equal(tb1.round, 1);
-
-  const firstShooter = tb1.nextTeam;
-  phys.resetWorld(0, tb1.snowLevel);
-  rules.registerThrowLaunched(firstShooter);
-  phys.world.stones.push({ id: 'tb1-a', team: firstShooter, x: 1.0, z: 0.0, vx: 0, vz: 0, state: 'active' });
-  const tb1Next = rules.onTurnSettled(phys.world);
-  assert.equal(tb1Next.action, 'tiebreaker-next-shooter');
-
-  phys.resetWorld(0, tb1Next.snowLevel);
-  rules.registerThrowLaunched(tb1Next.nextTeam);
-  phys.world.stones.push({ id: 'tb1-b', team: tb1Next.nextTeam, x: -1.0, z: 0.0, vx: 0, vz: 0, state: 'active' });
-  const tb2 = rules.onTurnSettled(phys.world);
-  assert.equal(tb2.action, 'start-tiebreaker');
-  assert.equal(tb2.round, 2);
-  assert.ok(tb2.snowLevel < tb1.snowLevel);
-
-  phys.resetWorld(0, tb2.snowLevel);
-  rules.registerThrowLaunched(tb2.nextTeam);
-  phys.world.stones.push({ id: 'tb2-a', team: tb2.nextTeam, x: 0, z: tb2.nextTeam === 'player' ? 0.6 : 1.4, vx: 0, vz: 0, state: 'active' });
-  const tb2Next = rules.onTurnSettled(phys.world);
-  phys.resetWorld(0, tb2Next.snowLevel);
-  rules.registerThrowLaunched(tb2Next.nextTeam);
-  phys.world.stones.push({ id: 'tb2-b', team: tb2Next.nextTeam, x: 0, z: tb2Next.nextTeam === 'player' ? 0.6 : 1.4, vx: 0, vz: 0, state: 'active' });
-  const settled = rules.onTurnSettled(phys.world);
-  assert.equal(settled.action, 'end-settled');
-  assert.equal(settled.summary.winner, 'player');
-  pass(
-    `Tiebreak`,
-    `Equal distances force another round. Winner on ${Math.round(tb2.snowLevel * 100)}% snow is ${settled.summary.winner}`,
-  );
-}
-
-{
-  const phys = new CurlingPhysicsEngine(CONFIG);
-  const rules = new MatchRulesController(CONFIG);
-
-  rules.setRuleMode('points');
-  rules.resetMatch({ levelIndex: 0, initialHammer: 'player' });
-  phys.resetWorld(0, 1.0);
-  const drawSpd = estimateSpeedForDistance(CONFIG.SHEET.deliveryZ * 0.99, 1.0, phys.getLevelPhysics(0), CONFIG);
-  rules.registerThrowLaunched('ai');
-  phys.launchStone({ id: 'p1', team: 'ai', aimAngle: 0, speed: drawSpd, spin: 0 });
-  const ev1 = [];
-  while (phys.isAnyStoneMoving()) ev1.push(...phys.stepFrame(1 / 60));
-  rules.handlePhysicsEvents(ev1);
-  const rPoints = rules.onTurnSettled(phys.world);
-  assert.equal(rPoints.action, 'next-turn');
-  assert.equal(rules.end.lockedSinkPoints.ai, 3);
-
-  rules.setRuleMode('suddenSink');
-  rules.resetMatch({ levelIndex: 0, initialHammer: 'player' });
-  phys.resetWorld(0, 1.0);
-  rules.registerThrowLaunched('ai');
-  phys.launchStone({ id: 's1', team: 'ai', aimAngle: 0, speed: drawSpd, spin: 0 });
-  const ev2 = [];
-  while (phys.isAnyStoneMoving()) ev2.push(...phys.stepFrame(1 / 60));
-  const sinkState = rules.handlePhysicsEvents(ev2);
-  assert.equal(sinkState.suddenEndTriggered, true);
-  const rSudden = rules.onTurnSettled(phys.world);
-  assert.equal(rSudden.action, 'end-settled');
-  assert.equal(rSudden.summary.winner, 'ai');
-  pass('Rule modes', 'Points banks a sink. Sudden Sink ends play.');
-}
-
-{
-  const phys = new CurlingPhysicsEngine(CONFIG);
-  const ai = new CurlingAiSkip(phys, CONFIG);
-  const rng = new SeededRng(42);
-
-  phys.resetWorld(0, 0.85);
-  phys.world.stones.push(
-    { id: 'pl-1', team: 'player', x: 0.15, z: -0.95, y: 0, vx: 0, vz: 0, spin: 0, angle: 0, state: 'active', sinkHoldTimer: 0, sinkAnimProgress: 0, skimCooldown: 0, skimVisualTimer: 0, sweptDistance: 0, hitCount: 0 },
-    { id: 'pl-2', team: 'player', x: -0.65, z: -1.15, y: 0, vx: 0, vz: 0, spin: 0, angle: 0, state: 'active', sinkHoldTimer: 0, sinkAnimProgress: 0, skimCooldown: 0, skimVisualTimer: 0, sweptDistance: 0, hitCount: 0 },
-  );
-  const choiceTakeout = ai.chooseShot({ team: 'ai', skipIndex: 4, ruleMode: 'points', rng });
-  const simTakeout = phys.simulateShot({ id: 'ai-to', team: 'ai', aimAngle: choiceTakeout.aimAngle, speed: choiceTakeout.speed, spin: choiceTakeout.spin });
-  const hitOrSink = simTakeout.sunk || simTakeout.events.some((e) => e.type === 'stoneHit');
-  assert.ok(hitOrSink);
-
-  phys.resetWorld(0, 0.8);
-  phys.world.stones.push(
-    { id: 'ai-lead', team: 'ai', x: 0.05, z: 0.85, y: 0, vx: 0, vz: 0, spin: 0, angle: 0, state: 'active', sinkHoldTimer: 0, sinkAnimProgress: 0, skimCooldown: 0, skimVisualTimer: 0, sweptDistance: 0, hitCount: 0 },
-  );
-  const choiceLead = ai.chooseShot({ team: 'ai', skipIndex: 3, ruleMode: 'points', rng });
-  assert.ok(['guard', 'draw', 'freeze', 'raise'].includes(choiceLead.tactic));
-  pass(
-    `AI search`,
-    `${choiceTakeout.tactic} under threat, ${choiceLead.tactic} when leading`,
-  );
+  rules.resetMatch({totalEnds: 1});
+  const rock = (team,x) => ({team,x,z:0,state:'active'});
+  const board = {stones:[], sunkHistory:[]};
+  const blank = rules.finalizeEnd(board);
+  assert.equal(blank.nextHammer,'player');
+  assert.equal(rules.match.totalEnds,2);
+  rules.advanceToNextEnd(1);
+  board.stones.push(rock('player',.4),rock('player',1.2),rock('ai',2),rock('player',3));
+  const score = () => require('../game/js/rules.js').evaluateBoardScores(board,{},CONFIG);
+  assert.equal(score().player.total,2);
+  board.sunkHistory.push({team:'ai'},{team:'player'});
+  assert.equal(score().ai.total,1);
+  assert.equal(score().player.total,0);
+  assert.equal(rules.finalizeEnd(board).matchWinner,'ai');
+  pass('Scoring','Blank retains hammer, extra end and first lock');
 }
 
 {

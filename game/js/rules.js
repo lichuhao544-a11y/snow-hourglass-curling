@@ -1,4 +1,4 @@
-// Match rules, equal throws, sudden sink, closest-stone tiebreaks and the 12-team cup.
+// Match rules, equal throws, closest stones, extra ends and the 12-team cup.
 function resolveRulesConfig(overrideConfig) {
   if (overrideConfig) return overrideConfig;
   if (typeof window !== 'undefined' && window.SnowCurling && window.SnowCurling.CONFIG) {
@@ -12,36 +12,32 @@ function resolveRulesConfig(overrideConfig) {
 
 function evaluateBoardScores(world, lockedSinkPoints, config) {
   const S = config.SHEET;
-  const R = config.RULES;
   const result = {
-    player: { sinkCount: 0, sinkPts: lockedSinkPoints.player || 0, innerCount: 0, innerPts: 0, outerCount: 0, outerPts: 0, total: 0, closestDist: Infinity },
-    ai: { sinkCount: 0, sinkPts: lockedSinkPoints.ai || 0, innerCount: 0, innerPts: 0, outerCount: 0, outerPts: 0, total: 0, closestDist: Infinity },
+    player: { sinkCount: 0, sinkPts: 0, innerCount: 0, innerPts: 0, outerCount: 0, outerPts: 0, total: 0, closestDist: Infinity },
+    ai: { sinkCount: 0, sinkPts: 0, innerCount: 0, innerPts: 0, outerCount: 0, outerPts: 0, total: 0, closestDist: Infinity },
   };
 
-  for (let i = 0; i < world.sunkHistory.length; i++) {
-    const entry = world.sunkHistory[i];
-    if (result[entry.team]) result[entry.team].sinkCount += 1;
+  // Only the first sink owns the button, even if importing a conflicting history.
+  const locked = world.sunkHistory[0]?.team ||
+    ['player','ai'].find(team=>lockedSinkPoints?.[team]);
+  const rocks = world.stones.filter(s => s.state === 'active')
+    .map(s => ({ team: s.team, d: Math.hypot(s.x, s.z) }))
+    .filter(s => s.d <= S.outerRingRadius + S.stoneRadius);
+  if (locked) rocks.push({ team: locked, d: -1 });
+  for (const team of ['player', 'ai']) {
+    const b = result[team];
+    b.closestDist = Math.min(...rocks.filter(r => r.team === team).map(r => r.d));
   }
-
-  for (let i = 0; i < world.stones.length; i++) {
-    const s = world.stones[i];
-    if (s.state !== 'active') continue;
-    const bucket = result[s.team];
-    if (!bucket) continue;
-    const dist = Math.hypot(s.x, s.z);
-    if (dist < bucket.closestDist) bucket.closestDist = dist;
-
-    if (dist <= S.innerRingRadius + S.stoneRadius * 0.35) {
-      bucket.innerCount += 1;
-      bucket.innerPts += R.pointsInner;
-    } else if (dist <= S.outerRingRadius + S.stoneRadius * 0.35) {
-      bucket.outerCount += 1;
-      bucket.outerPts += R.pointsOuter;
+  for (const {team, d} of rocks) {
+    const b = result[team];
+    const zone = d < 0 ? 'sink' : d <= S.innerRingRadius ? 'inner' : 'outer';
+    b[zone + 'Count']++;
+    if (d < result[team === 'ai' ? 'player' : 'ai'].closestDist - 1e-7) {
+      b[zone + 'Pts']++;
+      b.total++;
     }
   }
-
-  result.player.total = result.player.sinkPts + result.player.innerPts + result.player.outerPts;
-  result.ai.total = result.ai.sinkPts + result.ai.innerPts + result.ai.outerPts;
+  if (locked) result[locked].closestDist = 0;
   return result;
 }
 
@@ -51,16 +47,12 @@ class MatchRulesController {
     if (!this.config) {
       throw new Error('MatchRulesController requires SNOW_CONFIG');
     }
-    this.ruleMode = this.config.GAME_META.defaultRuleMode; // 'points' | 'suddenSink'
+    this.ruleMode = this.config.GAME_META.defaultRuleMode;
     this.resetMatch({ levelIndex: 0, totalEnds: this.config.GAME_META.defaultEndsPerMatch });
   }
 
-  setRuleMode(mode) {
-    if (mode !== 'points' && mode !== 'suddenSink') {
-      throw new Error(`Unsupported ruleMode: ${mode}`);
-    }
-    this.ruleMode = mode;
-    return this.ruleMode;
+  setRuleMode() {
+    return this.ruleMode = 'points';
   }
 
   resetMatch(options = {}) {
@@ -93,73 +85,32 @@ class MatchRulesController {
         ai: this.config.RULES.stonesPerTeam,
       },
       lockedSinkPoints: { player: 0, ai: 0 },
-      lockedSunkCount: { player: 0, ai: 0 },
       snowDepleted: false,
       lastPairActive: false,
-      status: 'playing', // 'playing' | 'tiebreaker' | 'settled'
-      suddenWinner: null,
+      status: 'playing', // 'playing' | 'settled'
       summary: null,
-      tiebreaker: null,
     };
     return this.end;
   }
 
   getCurrentTurnTeam() {
-    if (this.end.status === 'tiebreaker' && this.end.tiebreaker) {
-      return this.end.tiebreaker.currentTurn;
-    }
     return this.end.currentTurn;
   }
 
   registerThrowLaunched(team) {
-    if (this.end.status === 'tiebreaker' && this.end.tiebreaker) {
-      this.end.tiebreaker.throwsThisRound += 1;
-      return;
-    }
-    this.end.throwsTaken[team] += 1;
-    this.end.stonesLeft[team] = Math.max(0, this.end.stonesLeft[team] - 1);
+    this.end.throwsTaken[team]++;
+    this.end.stonesLeft[team]--;
   }
 
   handlePhysicsEvents(events) {
-    if (!events || events.length === 0) return { suddenEndTriggered: false, newSinks: [] };
-    const newSinks = [];
-    let suddenEndTriggered = false;
-
-    for (let i = 0; i < events.length; i++) {
-      const ev = events[i];
-      if (ev.type !== 'sink') continue;
-      newSinks.push(ev);
-
-      if (this.end.status === 'tiebreaker' && this.end.tiebreaker) {
-        this.end.tiebreaker.activeShotSunk = true;
-        continue;
-      }
-
-      this.end.lockedSunkCount[ev.team] += 1;
-      this.end.lockedSinkPoints[ev.team] += this.config.RULES.pointsSink;
-
-      if (this.ruleMode === 'suddenSink' && !this.end.suddenWinner) {
-        this.end.suddenWinner = ev.team;
-        suddenEndTriggered = true;
-      }
+    const sink = events.find(e => e.type === 'sink');
+    if (sink && !this.end.lockedTeam) {
+      this.end.lockedTeam = sink.team;
+      this.end.lockedSinkPoints[sink.team] = 1;
     }
-
-    return { suddenEndTriggered, newSinks };
   }
 
   onTurnSettled(world) {
-
-    if (this.end.status === 'tiebreaker') {
-      return this.resolveTiebreakerShot(world);
-    }
-
-    if (this.ruleMode === 'suddenSink' && this.end.suddenWinner) {
-      return this.finalizeEnd(world, {
-        reason: 'sudden-sink',
-        forcedWinner: this.end.suddenWinner,
-      });
-    }
-
     const pThrows = this.end.throwsTaken.player;
     const aThrows = this.end.throwsTaken.ai;
     const maxPerTeam = this.config.RULES.stonesPerTeam;
@@ -211,97 +162,7 @@ class MatchRulesController {
       else if (aScore > pScore) winner = 'ai';
     }
 
-    if (!winner) {
-      return this.startTiebreakerRound(1, breakdown);
-    }
-
     return this.commitSettledEnd(winner, breakdown, options.reason || 'points');
-  }
-
-  // Clear the sheet before each attempt so both teams face the same ice.
-  startTiebreakerRound(roundNumber, baseBreakdown) {
-    const R = this.config.RULES;
-    const snowLevel = Math.max(
-      R.tiebreakerMinSnow,
-      R.tiebreakerInitialSnow - (roundNumber - 1) * R.tiebreakerSnowStep,
-    );
-    const firstTurn = this.end.hammer === 'player' ? 'ai' : 'player';
-    this.end.status = 'tiebreaker';
-    this.end.tiebreaker = {
-      round: roundNumber,
-      snowLevel,
-      firstTurn,
-      secondTurn: firstTurn === 'player' ? 'ai' : 'player',
-      currentTurn: firstTurn,
-      throwsThisRound: 0,
-      activeShotSunk: false,
-      results: { player: null, ai: null },
-      baseBreakdown,
-      mode: R.tiebreakerMode,
-    };
-
-    return {
-      action: 'start-tiebreaker',
-      round: roundNumber,
-      snowLevel,
-      nextTeam: firstTurn,
-      resetBoard: true,
-      message: `Tied ${baseBreakdown.player.total}–${baseBreakdown.ai.total} · Tiebreak ${roundNumber} · One stone each on ${Math.round(snowLevel * 100)}% snow.`,
-    };
-  }
-
-  resolveTiebreakerShot(world) {
-    const tb = this.end.tiebreaker;
-    const shooter = tb.currentTurn;
-    const activeStone = world.stones.find((s) => s.team === shooter) || null;
-    const sunk = tb.activeShotSunk || (activeStone && (activeStone.state === 'sunk' || activeStone.state === 'sinking'));
-    const dist = sunk ? 0 : activeStone ? Math.hypot(activeStone.x, activeStone.z) : Infinity;
-
-    tb.results[shooter] = { sunk, dist };
-    tb.activeShotSunk = false;
-
-    if (shooter === tb.firstTurn) {
-      tb.currentTurn = tb.secondTurn;
-      return {
-        action: 'tiebreaker-next-shooter',
-        round: tb.round,
-        snowLevel: tb.snowLevel,
-        nextTeam: tb.secondTurn,
-        resetBoard: true,
-        firstResult: tb.results[shooter],
-        message: `${this.config.TEAMS[shooter].label} · ${sunk ? 'Sunk' : `${dist.toFixed(2)} m from center`} · ${this.config.TEAMS[tb.secondTurn].label} throws next.`,
-      };
-    }
-
-    const pRes = tb.results.player;
-    const aRes = tb.results.ai;
-    // Distances within tolerance count as tied, requiring another pair.
-    const eps = this.config.RULES.tiebreakerDistanceEps;
-    let winner = null;
-
-    if (pRes.sunk && !aRes.sunk) winner = 'player';
-    else if (aRes.sunk && !pRes.sunk) winner = 'ai';
-    else if (!pRes.sunk && !aRes.sunk && Math.abs(pRes.dist - aRes.dist) > eps) {
-      winner = pRes.dist < aRes.dist ? 'player' : 'ai';
-    }
-
-    if (!winner) {
-      return this.startTiebreakerRound(tb.round + 1, tb.baseBreakdown);
-    }
-
-    const finalBreakdown = {
-      player: { ...tb.baseBreakdown.player },
-      ai: { ...tb.baseBreakdown.ai },
-    };
-    finalBreakdown[winner].total += 1;
-    finalBreakdown.tiebreakerWin = {
-      round: tb.round,
-      winner,
-      player: pRes,
-      ai: aRes,
-    };
-
-    return this.commitSettledEnd(winner, finalBreakdown, 'tiebreaker-decided');
   }
 
   commitSettledEnd(winner, breakdown, reason) {
@@ -309,13 +170,11 @@ class MatchRulesController {
     const pEnd = breakdown.player.total;
     const aEnd = breakdown.ai.total;
 
-    const awardedPlayer = reason === 'sudden-sink' && winner === 'player' ? Math.max(pEnd, this.config.RULES.pointsSink) : pEnd;
-    const awardedAi = reason === 'sudden-sink' && winner === 'ai' ? Math.max(aEnd, this.config.RULES.pointsSink) : aEnd;
-
+    const awardedPlayer = pEnd, awardedAi = aEnd;
     this.match.matchScore.player += awardedPlayer;
     this.match.matchScore.ai += awardedAi;
 
-    const nextHammer = winner === 'player' ? 'ai' : 'player';
+    const nextHammer = !winner ? this.end.hammer : winner === 'player' ? 'ai' : 'player';
 
     const summary = {
       endNumber: this.end.number,

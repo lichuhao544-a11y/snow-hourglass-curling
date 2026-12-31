@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SNOWGLASS CURLING</title>
+  <title>SNOWGLASS CURLING: snow drains, ice speeds up — sink through the neck · 8 worlds · 16 stones · 5 AI skips · 12-team cup</title>
   <link rel="stylesheet" href="./css/style.css">
   <link rel="stylesheet" href="./css/club.css">
 </head>
@@ -56,12 +56,12 @@
 
     <div id="cover-callouts" class="cover-callouts hidden" aria-hidden="true">
       <svg id="callout-svg" viewBox="0 0 1280 800" preserveAspectRatio="none">
-        <line id="callout-line-sink" class="callout-line sink" x1="0" y1="0" x2="0" y2="0"></line>
+        <polyline id="callout-line-sink" class="callout-line sink" fill="none" stroke-linejoin="round"></polyline>
         <circle id="callout-dot-sink" class="callout-dot sink" cx="0" cy="0" r="5"></circle>
         <line id="callout-line-snow" class="callout-line snow" x1="0" y1="0" x2="0" y2="0"></line>
         <circle id="callout-dot-snow" class="callout-dot snow" cx="0" cy="0" r="5"></circle>
       </svg>
-      <div id="callout-tag-sink" class="callout-tag sink">SINK THROUGH THE NECK · 3 PTS</div>
+      <div id="callout-tag-sink" class="callout-tag sink">SINK THROUGH THE NECK</div>
       <div id="callout-tag-snow" class="callout-tag snow">SNOW DRAINING — ICE GETTING FASTER</div>
     </div>
 
@@ -70,11 +70,11 @@
       <div class="sliders-action-row">
         <div class="slider-group">
           <label><span>AIM · A/D</span><strong id="val-angle">0.0°</strong></label>
-          <input aria-label="Aim angle" id="slider-angle" type="range" min="-0.42" max="0.42" step="0.005" value="0">
+          <input aria-label="Aim angle" id="slider-angle" type="range" min="-0.23" max="0.23" step="0.001" value="0">
         </div>
         <div class="slider-group">
           <label><span>WEIGHT · W/S</span><strong id="val-speed">6.45 m/s</strong></label>
-          <input aria-label="Launch speed" id="slider-speed" type="range" min="3.0" max="10.6" step="0.05" value="6.45">
+          <input aria-label="Launch speed" id="slider-speed" type="range" min="3.0" max="14" step="0.01" value="6.45">
         </div>
         <div class="slider-group">
           <label><span>CURL · Q/E</span><strong id="val-spin">Right ↻ 35%</strong></label>
@@ -99,8 +99,7 @@
       <div class="field-row">
         <label for="select-rule-mode">Scoring</label>
         <select id="select-rule-mode">
-          <option value="points">Points · Sink 3 / Inner ring 2 / Outer ring 1</option>
-          <option value="suddenSink">Sudden Sink · First sink wins the end</option>
+          <option value="points">Closest stones score. First sink locks the button.</option>
         </select>
       </div>
       <div class="field-row">
@@ -113,7 +112,7 @@
       </div>
       <div style="font-size:12px;color:#a5bacd;line-height:1.6;margin-top:8px;">
         <div><strong>Performance · </strong><span id="settings-perf-detail">--</span></div>
-        <div><strong>Controls</strong> · A/D aim, W/S power, Q/E curl, 1–6 shots. Press Space to launch. Hold Space or the left mouse button to sweep.</div>
+        <div><strong>Controls</strong> · A/D aim, W/S weight, Q/E curl, 1–6 shots. Press Space to launch. Hold Space or the left mouse button to sweep.</div>
       </div>
       <div class="modal-actions">
         <button id="btn-replay-intro" class="ghost-btn" type="button">Replay intro</button>

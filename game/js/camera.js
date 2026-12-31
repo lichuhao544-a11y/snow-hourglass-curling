@@ -90,12 +90,8 @@ class HourglassCameraController {
     if (mode === 'aim') {
 
       const aimAngle = context.aimAngle || 0;
-      pos.set(aimAngle * 3.8, 7.6, 13.8);
-      look.set(aimAngle * 1.4, -0.35, -1.2);
-      if(this.tour){
-        pos.set(aimAngle*3.1,6.96,15.38);
-        look.set(aimAngle*1.35,.14,-1.28);
-      }
+      pos.set(1.32+aimAngle*3,2.04,34.5);
+      look.set(aimAngle*10,.1,23);
     } else if (mode === 'topdown') {
 
       pos.set(0.0, 14.2, 6.4);
@@ -105,17 +101,17 @@ class HourglassCameraController {
       pos.set(0.0, 17.6, 129);
       look.set(0.0, -9.18, 0.0);
     } else if (mode === 'coverA') {
-      // Elevated, closer in-bulb hero rink framing: maximizes house, stones and curved sweep above the compact raised waist.
-      pos.set(0.24, 8.75, 10.75);
-      look.set(0.0, -0.82, 0.35);
+      const rock=context.activeStone;
+      pos.set(rock.x+.95,3.35,rock.z+6.1);
+      look.set(0,.14,rock.z-2.15);
     } else if (mode === 'coverB') {
       // Exterior elevated 3/4 macro framing: full bronze hourglass & bottom score plaque in frame, clear upper house & lower mound.
       pos.set(14.5, 32.5, 90.0);
       look.set(0.0, -10.8, 0.0);
     } else if (mode === 'playAngle') {
       // Distinct angled rink perspective for alternate-world play screenshot (avoids duplicating the cover's centered overhead framing).
-      pos.set(5.4, 5.2, 10.4);
-      look.set(-0.3, 0.4, -1.2);
+      pos.set(3.5, 6.6, 8.7);
+      look.set(0, 0, .9);
     } else if(mode==='drop'){
       const H=this.config.HOURGLASS;
       const p=smoothstep01(((context.dropProgress||0)-.42)/.58);
@@ -131,19 +127,10 @@ class HourglassCameraController {
       look.set(0.0, -0.3, -0.3);
     } else if (mode === 'follow' && context.activeStone) {
       const s = context.activeStone;
-      const side = s.team === 'player' ? 1 : -1;
-      const distHole = Math.hypot(s.x, s.z);
-      const lift = distHole < 3.6 ? 7.2 : 5.4;
-      const backZ = side > 0 ? Math.min(14.8, s.z + 7.2) : Math.max(-13.8, s.z - 6.8);
-
-      pos.set(s.x * 0.55 + (side < 0 ? 3.4 : 0), lift, side > 0 ? backZ : Math.min(13.2, s.z + 9.2));
-      look.set(s.x * 0.45, -0.25, s.z * 0.45);
-      // Hold a steady view of the rings while blue crosses the near guard line.
-      if (side > 0) {
-        const wide = THREE.MathUtils.smoothstep(s.z, .9, 3.65);
-        pos.lerp(new THREE.Vector3(0, 7.6, 13.8),wide);
-        look.lerp(new THREE.Vector3(0, -.35, -1.2),wide);
-      }
+      if(context.delivery>0)return this.getPresetPose('aim',context);
+      const glide = THREE.MathUtils.smoothstep(s.z,4,8);
+      pos.set(1.6,11,9.5).lerp(new THREE.Vector3(s.x+1.35,2.55,s.z+6.6),glide);
+      look.set(0,0,2.3).lerp(new THREE.Vector3(s.x,.08,s.z-2.55),glide);
     } else {
       pos.set(0, 7.6, 13.8);
       look.set(0, -0.35, -1.2);

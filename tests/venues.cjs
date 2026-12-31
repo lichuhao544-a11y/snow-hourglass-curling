@@ -40,9 +40,10 @@ const game=join(__dirname,'../game');
 for(const path of readdirSync(game,{recursive:true})){
   if(!/\.(js|css|html)$/i.test(path)) continue;
   const src=readFileSync(join(game,path),'utf8');
+  assert.doesNotMatch(src,/\b[123] PTS?\b/i,path);
   assert.doesNotMatch(src,/\p{Script=Han}|(?:name|title|label|mechanic)Zh\b/u,path);
 }
 const html=readFileSync(join(game,'index.html'),'utf8');
 assert.match(html,/<html lang="en">/);
-assert.ok(html.includes('<title>'+cfg.GAME_META.title.toUpperCase()+'</title>'));
+assert.ok(html.includes('<title>'+cfg.GAME_META.title+'</title>'));
 console.log('PASS: English document, title and source text.');

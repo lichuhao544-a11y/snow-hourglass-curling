@@ -1,4 +1,4 @@
-# SNOWGLASS CURLING
+# SNOWGLASS CURLING: snow drains, ice speeds up — sink through the neck · 8 worlds · 16 stones · 5 AI skips · 12-team cup
 
 [![make.fun Competition](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
 [![Live Rank](https://make.fun/badge/best-curling-game-20261228-2125/lichuhao544-a11y/snow-hourglass-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
@@ -6,14 +6,14 @@
 
 Join the competition on [make.fun](https://make.fun/r/pv3q0nff).
 
-> **Sink your stone through the hourglass neck before the snow runs out · 8 snow-globe worlds · up to 16 stones per end · 5 rival skips · 12-team cup · 6 shot presets**
+> **Draw past the guards or lock the button through the neck · 8 snow-globe worlds · up to 16 stones per end · 5 rival skips · 12-team cup · 6 shot presets**
 
 ## Core Gameplay
 - **Hourglass Rink**: Play inside the upper bulb of a miniature snow hourglass. The house rings surround the central hourglass neck at `(0, 0)`. Stones sunk at controlled speed drop through the neck into the lower snow-collection chamber.
-- **Three-Parameter Sink Gate**: Every sink checks `sinkRadius`, `sinkMaxSpeed`, and `sinkHoldTime`. Over-weighted take-outs skim across the hole with snow spray instead of auto-sinking; low-speed near-hole stones feel a gentle snow-current pull.
+- **Three-Parameter Sink Gate**: Every sink checks `sinkRadius`, `sinkMaxSpeed`, and `sinkHoldTime`. Over-weighted take-outs skim across the hole with snow spray instead of auto-sinking; only the first sink locks the button.
 - **Snow-Clock & Equal Throws (`LAST PAIR`)**: Snow drains only during active sliding and stone launch (never while aiming, thinking, animating, or paused). As snow thins, ice friction continuously drops to a safe floor. When snow empties, `LAST PAIR` lets the trailing team equalize throws before scoring.
-- **Dual Rule Modes**: Switch live in Settings between **Points** (`3` pts locked per sink, `2` pts inner ring, `1` pt outer ring, full tiebreaker loop with thinning snow on ties) and **Sudden Sink** (first controlled sink wins the end).
-- **Physics-Simulated AI & Shot Presets**: 6 aiming presets (`Draw`, `Guard`, `Take-out`, `Freeze`, `Raise`, `Double`) provide honest physics preview lines; 5 AI skips run forward trajectory search through the exact same fixed-timestep engine.
+- Both teams deliver from the same hack, eight each with hammer last. Only stones touching the house and closer than every opponent count. The first sink counts as the closest stone for the entire end. Later shots cross the closed neck and remain in play. A blank retains hammer. A tied match continues for full extra ends.
+- **Physics-Simulated AI & Shot Presets**: 6 aiming presets (`Draw`, `Guard`, `Take-out`, `Freeze`, `Peel`, `Double`) provide honest physics preview lines; 5 AI skips run forward trajectory search through the exact same fixed-timestep engine.
 - **8 Worlds & 12-Team Cup**: 8 distinct miniature worlds with unique physics modifiers (glazed slick patches, uneven snow drifts, coastal crosswind, asymmetric rails, high-curl frost, clocktower chime surges, midnight glass ice) plus a 12-team tournament bracket (4 seeded byes + 8 play-in teams).
 
 ## The eight-end tour
@@ -31,13 +31,13 @@ Start at Pine Lodge and play through every venue. A match win lets you choose an
 | Clocktower | A gold ring marks three seconds of faster snow loss. |
 | Ice Palace | Use less power on the slickest ice of the tour. |
 
-The four views in `shots.json` show the in-bulb cover frame at Pine Lodge (`1-cover.jpg`), the full exterior hourglass during live play (`2-hourglass.jpg`), an angled match view at the Ice Palace (`3-play.jpg`), and the 12-team cup bracket (`4-cup.jpg`). The regulation cap is eight stones per side. Snow exhaustion can shorten an end and tied scores trigger extra deliveries. Use `?shot=intro2` for the cabinet, `?shot=flow` to see the snow pass through the central opening, and `?shot=flip` for the mid-turn hourglass flip. Screenshot mode freezes the action and does not grant cabinet unlocks.
+The four views in `shots.json` show a sweeping delivery down the long sheet at Pine Lodge (`1-cover.jpg`), the full exterior hourglass during live play (`2-hourglass.jpg`), an angled match view at the Ice Palace (`3-play.jpg`), and the 12-team cup bracket (`4-cup.jpg`). The first three views replay seven alternating throws, including a tap back. The cover freezes the eighth delivery during sweeping. The cup uses the seeded play-in results. The regulation cap is eight stones per side. Snow exhaustion can shorten an end and a tied match triggers a full extra end. Use `?shot=intro2` for the cabinet, `?shot=flow` to see the snow pass through the central opening, and `?shot=flip` for the mid-turn hourglass flip. Screenshot mode freezes the action and does not grant cabinet unlocks.
 
 ## Architecture (`game/js/`)
-- `config.js` — Single source of truth for XZ coordinates, sink/suction/friction parameters, 8 worlds, 5 AI skips, 6 presets, and tournament teams.
+- `config.js` — Single source of truth for XZ coordinates, sink/friction parameters, 8 worlds, 5 AI skips, 6 presets, and tournament teams.
 - `rng.js` — Deterministic seeded RNG (`Mulberry32`) for reproducible gameplay and screenshot states.
-- `physics.js` — Pure headless fixed-timestep (`120Hz`, 2 substeps) 2D proxy physics: curl, sweeping line-straightening, dynamic snow friction, suction, and 3-parameter sink gate.
-- `rules.js` — End lifecycle, hammer rotation, `LAST PAIR` throw equalization, tiebreaker loop, dual rule modes, and 12-team bracket controller.
+- `physics.js` — Pure headless fixed-timestep (`120Hz`, 2 substeps) 2D proxy physics: curl, sweeping line-straightening, dynamic snow friction, and 3-parameter sink gate.
+- `rules.js` — End lifecycle, hammer rotation, `LAST PAIR` throw equalization, extra ends, and 12-team bracket controller.
 - `ai.js` — Candidate shot search over `physics.js` simulation across 5 distinct skip tiers.
 - `assets.js`, `pineLodge.js`, `equipment.js` and `snowGlobe.js` build the lanterns, Pine Lodge rink, curlers, stones, glass and room procedurally. `assetLoader.js` connects these to the game and `venues.js` builds seven themed venues, their animated landmarks and the ice markings for local friction changes.
 - `collection.js` and `css/club.css` provide the local trophy cabinet and scoreboard. A standard tour lasts eight ends. Each match win unlocks one additional starting venue in this browser. Tournament matches last two ends.
@@ -57,6 +57,8 @@ The four views in `shots.json` show the in-bulb cover frame at Pine Lodge (`1-co
    ```bash
    node tests/verify-core.mjs
    node tests/guard-lines.cjs
+   node tests/eight-ends.mjs
+   node tests/scene.cjs
    node tests/venues.cjs
    ```
 3. Build make.fun submission output:

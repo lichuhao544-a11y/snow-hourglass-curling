@@ -98,6 +98,14 @@
       }
       c.restore();
     }
+    // Preserve the upper glass and compress the lower 30% into 21% of the viewport.
+    const source=document.createElement('canvas');
+    source.width=1600;source.height=1000;
+    source.getContext('2d').drawImage(rim,0,0);
+    c.clearRect(0,0,1600,1000);
+    c.drawImage(source,0,0,1600,700,0,0,1600,790);
+    c.drawImage(source,0,700,1600,300,0,790,1600,210);
+    chute.style.height='21%';
     const bg=d.createLinearGradient(0,0,0,300);
     ['#1d2a38','#161f2b','#141620','#221c1d'].forEach((ink,i)=>bg.addColorStop(i/3,ink));
     const snowGrad=d.createLinearGradient(140,125,1140,298);
@@ -131,12 +139,12 @@
       ctx2.beginPath();ctx2.ellipse(0,9.5,16,3.4,0,0,TAU);ctx2.fill();
       ctx2.restore();
     }
-    return function showCutaway(visible,sliding,stones){
+    return function showCutaway(visible,sliding,stones,aiming){
       if(layer.hidden===visible)layer.hidden=!visible;
       if(!visible)return;
-      layer.style.transform=sliding?'none':'scale(1.04,1.16)';
+      layer.style.bottom=aiming?'clamp(101px,15vh,130px)':'0';
       d.clearRect(0,0,1280,300);
-      if(!sliding)return;
+
       // Lower collector glass interior backing aligned with the compact raised waist.
       d.save();
       d.beginPath();

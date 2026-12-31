@@ -228,9 +228,9 @@ class HourglassHudController {
   renderHudState(state) {
     // Keep DOM work proportional to displayed changes.
     const key=[state.levelIndex,state.currentEnd,state.totalEnds,state.hammer,state.ruleMode,
-      state.liveScoreBlue,state.liveScoreRed,state.stonesLeftBlue,state.stonesLeftRed,
-      Math.round(state.snowLevel*100),state.chimeSurge,state.lastPairActive,state.inTiebreaker,
-      state.tiebreakerRound,state.currentTurn,state.phase,state.aiSkipName,state.lastAiTactic,
+      state.lockedTeam,state.liveScoreBlue,state.liveScoreRed,state.stonesLeftBlue,state.stonesLeftRed,
+      Math.round(state.snowLevel*100),state.chimeSurge,state.lastPairActive,
+      state.currentTurn,state.phase,state.aiSkipName,state.lastAiTactic,
       state.hideControls,state.sweeping,Math.round(state.sweepEnergyRatio*100),state.muted].join('|');
     if(this.lastHudKey===key)return;
     this.lastHudKey=key;
@@ -249,7 +249,8 @@ class HourglassHudController {
     }
 
     if (this.el.rulePill) {
-      this.el.rulePill.textContent = state.ruleMode === 'suddenSink' ? 'SUDDEN SINK' : 'POINTS (3/2/1)';
+      this.el.rulePill.textContent = state.lockedTeam
+        ? (state.lockedTeam==='player'?'BLUE':'RED')+' LOCKED' : 'CLOSEST SCORES';
     }
 
     if (this.el.scoreBlue) this.el.scoreBlue.textContent = String(state.liveScoreBlue);
@@ -284,10 +285,8 @@ class HourglassHudController {
 
     if (this.el.turnBanner) {
       let text = '';
-      if (state.inTiebreaker) {
-        text = `Tiebreak ${state.tiebreakerRound} · ${state.currentTurn === 'player' ? 'Blue to throw' : 'Red to throw'}`;
-      } else if (state.phase === 'player-aim') {
-        text = 'A/D Aim   ·   W/S Power   ·   Q/E Curl   ·   Space Launch';
+      if (state.phase === 'player-aim') {
+        text = 'A/D Aim   ·   W/S Weight   ·   Q/E Curl   ·   Space Launch';
       } else if (state.phase === 'sliding-player') {
         text = 'Hold Space or left mouse to sweep';
       } else if (state.phase === 'ai-think' || state.phase === 'sliding-ai') {
@@ -388,12 +387,21 @@ class HourglassHudController {
       tagEl.style.top = `${Math.round(cfg.tagY)}px`;
       tagEl.style.transform = cfg.alignRight ? 'translate(-100%, -50%)' : 'translate(0, -50%)';
       const tagW = tagEl.offsetWidth || 0;
-      const anchorX = cfg.alignRight ? cfg.tagX - tagW : cfg.tagX;
+      const anchorX = cfg.alignRight ? cfg.tagX - tagW : cfg.tagX + tagW;
       const anchorY = cfg.tagY;
-      lineEl.setAttribute('x1', String(Math.round(anchorX)));
-      lineEl.setAttribute('y1', String(Math.round(anchorY)));
-      lineEl.setAttribute('x2', String(Math.round(cfg.targetX)));
-      lineEl.setAttribute('y2', String(Math.round(cfg.targetY)));
+      if(lineEl===this.el.calloutLineSink){
+        // Approach from above the house, clear of the guard line.
+        const x=cfg.targetX,y=cfg.targetY;
+        const elbow=Math.max(h*.16,y-h*.085);
+        lineEl.setAttribute('points',[
+          [anchorX,anchorY],[anchorX+(x-anchorX)*.55,elbow],[x,elbow],[x,y]
+        ].map(p=>p.map(Math.round).join(',')).join(' '));
+      }else{
+        lineEl.setAttribute('x1', String(Math.round(anchorX)));
+        lineEl.setAttribute('y1', String(Math.round(anchorY)));
+        lineEl.setAttribute('x2', String(Math.round(cfg.targetX)));
+        lineEl.setAttribute('y2', String(Math.round(cfg.targetY)));
+      }
       dotEl.setAttribute('cx', String(Math.round(cfg.targetX)));
       dotEl.setAttribute('cy', String(Math.round(cfg.targetY)));
     };
@@ -422,13 +430,11 @@ class HourglassHudController {
     if (!this.el.modalSettle || !this.el.settleContent) return;
     const bp = summary.breakdown.player;
     const ba = summary.breakdown.ai;
-    const winLabel = summary.winner === 'player' ? 'BLUE WINS THE END' : 'RED WINS THE END';
+    const winLabel = !summary.winner ? 'BLANK END' : summary.winner === 'player' ? 'BLUE WINS THE END' : 'RED WINS THE END';
     const reasonMap = {
-      'sudden-sink': 'Sudden Sink',
       'snow-depleted-equalized': 'Snow depleted · Equal throws',
       'all-stones-played': 'All 16 stones played',
-      'tiebreaker-decided': `Tiebreak ${summary.breakdown.tiebreakerWin?.round || 1} · Closest stone wins`,
-      points: 'Points',
+      points: 'Closest stones',
     };
 
     const actionBtnLabel = matchComplete
@@ -437,7 +443,7 @@ class HourglassHudController {
 
     this.el.settleContent.innerHTML = `
       <div class="settle-head">
-        <div class="settle-kicker">END ${summary.endNumber} · ${summary.ruleMode==='suddenSink' ? 'SUDDEN SINK' : 'POINTS'}</div>
+        <div class="settle-kicker">END ${summary.endNumber} · CLOSEST STONES</div>
         <h2>${matchComplete ? (matchWinner === 'player' ? 'VICTORY · BLUE WINS' : 'MATCH OVER · RED WINS') : winLabel}</h2>
         <div class="settle-sub">${reasonMap[summary.reason] || summary.reason} · Throws ${summary.throwsTaken.player} : ${summary.throwsTaken.ai}${summary.lastPairUsed ? ' · LAST PAIR EQUALIZED' : ''}</div>
       </div>
@@ -446,10 +452,9 @@ class HourglassHudController {
           <tr><th>Scoring</th><th class="blue">BLUE</th><th class="red">RED</th></tr>
         </thead>
         <tbody>
-          <tr><td>Sink (3 pts)</td><td>${bp.sinkCount} · <strong>+${bp.sinkPts}</strong></td><td>${ba.sinkCount} · <strong>+${ba.sinkPts}</strong></td></tr>
-          <tr><td>Inner ring (2 pts)</td><td>${bp.innerCount} · <strong>+${bp.innerPts}</strong></td><td>${ba.innerCount} · <strong>+${ba.innerPts}</strong></td></tr>
-          <tr><td>Outer ring (1 pt)</td><td>${bp.outerCount} · <strong>+${bp.outerPts}</strong></td><td>${ba.outerCount} · <strong>+${ba.outerPts}</strong></td></tr>
-          ${summary.breakdown.tiebreakerWin ? '<tr><td>Tiebreak (1 pt)</td><td>'+(summary.winner==='player'?'+1':'—')+'</td><td>'+(summary.winner==='ai'?'+1':'—')+'</td></tr>' : ''}
+          <tr><td>Locked button</td><td>${bp.sinkCount} · <strong>+${bp.sinkPts}</strong></td><td>${ba.sinkCount} · <strong>+${ba.sinkPts}</strong></td></tr>
+          <tr><td>Inner stones</td><td>${bp.innerCount} · <strong>+${bp.innerPts}</strong></td><td>${ba.innerCount} · <strong>+${ba.innerPts}</strong></td></tr>
+          <tr><td>Outer stones</td><td>${bp.outerCount} · <strong>+${bp.outerPts}</strong></td><td>${ba.outerCount} · <strong>+${ba.outerPts}</strong></td></tr>
           <tr class="total-row"><td>End total</td><td class="blue">${summary.awarded.player}</td><td class="red">${summary.awarded.ai}</td></tr>
           <tr class="cum-row"><td>Match score</td><td class="blue">${summary.cumulative.player}</td><td class="red">${summary.cumulative.ai}</td></tr>
         </tbody>

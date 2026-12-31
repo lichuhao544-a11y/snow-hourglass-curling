@@ -1,22 +1,22 @@
 // World units are meters, seconds and radians. The neck is at the XZ origin.
-// Blue delivers from +Z and red from -Z. Both use the same physical constants.
+// Both teams deliver from +Z.
 const GAME_META = {
-  title: 'Snowglass Curling',
+  title: 'SNOWGLASS CURLING: snow drains, ice speeds up — sink through the neck · 8 worlds · 16 stones · 5 AI skips · 12-team cup',
   subtitle: 'The Winter Collection',
-  version: '1.0.0',
+  version: '2.0.0',
   scaleCaption: '8 WORLDS · 12-TEAM CUP · UP TO 16 STONES/END',
   defaultRuleMode: 'points',
   defaultLevelIndex: 0,
   defaultSkipIndex: 1,
-  defaultEndsPerMatch: 4,
+  defaultEndsPerMatch: 8,
 };
 
 const SHEET_CONFIG = {
   halfWidth: 4.2,
   halfLength: 10.6,
-  deliveryZ: 9.2,
-  hogLineZ: 5.4,
-  backBoundaryZ: 10.35,
+  deliveryZ: 25,
+  hogLineZ: 8,
+  backBoundaryZ: 4.1,
   guardLineZ: 4.35,
   outerRingRadius: 3.45,
   innerRingRadius: 1.85,
@@ -50,8 +50,8 @@ const PHYSICS_CONFIG = {
   maxSimSecondsPerShot: 18.0,
 
   minLaunchSpeed: 3.0,
-  maxLaunchSpeed: 10.6,
-  maxAimAngleRad: 0.42,
+  maxLaunchSpeed: 14,
+  maxAimAngleRad: 0.23,
   stopSpeed: 0.045,
   restitution: 0.88,
   wallRestitution: 0.46,
@@ -70,33 +70,23 @@ const PHYSICS_CONFIG = {
   sweepEnergyMax: 4.5,
   brushTrailSampleDist: 0.18,
 
-  sinkRadius: 0.48,
-  sinkMaxSpeed: 1.55,
-  sinkHoldTime: 0.24,
+  sinkRadius: 0.14,
+  sinkMaxSpeed: 0.64,
+  sinkHoldTime: 0.085,
   skimBumpImpulse: 0.16,
   skimSpeedRetention: 0.93,
 
-  suctionRadius: 1.18,
-  suctionStrength: 1.05,
-  suctionMaxSpeed: 1.85,
+  approachRadius: 1.18,
 };
 
 const RULES_CONFIG = {
   stonesPerTeam: 8,
   totalStonesPerEnd: 16,
-  pointsSink: 3,
-  pointsInner: 2,
-  pointsOuter: 1,
 
-  snowDrainPerShot: 0.042,
-  snowDrainPerSlideSec: 0.0085,
+  snowDrainPerShot: 0.028,
+  snowDrainPerSlideSec: 0.0065,
   snowWarningThreshold: 0.22,
 
-  tiebreakerMode: 'sequential-reset',
-  tiebreakerInitialSnow: 0.42,
-  tiebreakerSnowStep: 0.08,
-  tiebreakerMinSnow: 0.10,
-  tiebreakerDistanceEps: 0.015,
 };
 
 const TEAM_CONFIG = {
@@ -116,8 +106,8 @@ const TEAM_CONFIG = {
     name: 'CRIMSON PINE',
     label: 'Red',
     short: 'RED',
-    side: -1,
-    deliveryZ: -SHEET_CONFIG.deliveryZ,
+    side: 1,
+    deliveryZ: SHEET_CONFIG.deliveryZ,
     colorHex: '#a83b36',
     trimHex: '#e0c693',
     glowHex: '#eb7963',
@@ -174,11 +164,11 @@ const SHOT_PRESETS = [
     recommendedSweep: 'fine',
   },
   {
-    id: 'raise',
-    name: 'Raise',
-    label: 'Raise',
+    id: 'peel',
+    name: 'Peel',
+    label: 'Peel',
     hotkey: '5',
-    desc: 'Nudge a friendly guard into scoring position.',
+    desc: 'Clear a guard from the approach.',
     targetOffsetZ: 2.2,
     targetOffsetX: 0.0,
     speedFactor: 0.74,
