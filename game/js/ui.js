@@ -21,7 +21,17 @@ class HourglassHudController {
       scoreRed: document.getElementById('score-red'),
       stonesBlue: document.getElementById('stones-blue'),
       stonesRed: document.getElementById('stones-red'),
+      stonesBlueLabel: document.getElementById('stones-blue-label'),
+      stonesRedLabel: document.getElementById('stones-red-label'),
       turnBanner: document.getElementById('hud-turn-banner'),
+      coverCallouts: document.getElementById('cover-callouts'),
+      calloutSvg: document.getElementById('callout-svg'),
+      calloutLineSink: document.getElementById('callout-line-sink'),
+      calloutDotSink: document.getElementById('callout-dot-sink'),
+      calloutTagSink: document.getElementById('callout-tag-sink'),
+      calloutLineSnow: document.getElementById('callout-line-snow'),
+      calloutDotSnow: document.getElementById('callout-dot-snow'),
+      calloutTagSnow: document.getElementById('callout-tag-snow'),
 
       snowFill: document.getElementById('snow-bar-fill'),
       snowPct: document.getElementById('snow-pct'),
@@ -225,7 +235,7 @@ class HourglassHudController {
     if(this.lastHudKey===key)return;
     this.lastHudKey=key;
     const lv = this.config.LEVELS[state.levelIndex] || this.config.LEVELS[0];
-    if (this.el.levelName) this.el.levelName.textContent = `${lv.index + 1}/8 ${lv.shortName}`;
+    if (this.el.levelName) this.el.levelName.textContent = `WORLD ${lv.index + 1}/8 · ${lv.shortName.toUpperCase()}`;
     if(this.el.levelTag){
       const hints=['','Blue patches run fast','Deep drifts, fast center','Wind → Aim a little left','Fast left, slow right',`Curl +${Math.round((lv.physics.curlScale-1)*100)}%`,`Gold ring · Snow loss ×${lv.physics.chimeDrainMult}`,'Fast ice · Use less power'];
       this.el.levelTag.textContent=hints[lv.index];
@@ -247,6 +257,8 @@ class HourglassHudController {
 
     this.renderStoneDots(this.el.stonesBlue, state.stonesLeftBlue, 'blue');
     this.renderStoneDots(this.el.stonesRed, state.stonesLeftRed, 'red');
+    if (this.el.stonesBlueLabel) this.el.stonesBlueLabel.textContent = `${state.stonesLeftBlue} STONES LEFT`;
+    if (this.el.stonesRedLabel) this.el.stonesRedLabel.textContent = `${state.stonesLeftRed} STONES LEFT`;
 
     const pct = Math.max(0, Math.min(100, Math.round((state.snowLevel ?? 1) * 100)));
     if (this.el.snowFill) {
@@ -354,6 +366,40 @@ class HourglassHudController {
     if (this.el.settingsPerfDetail) {
       this.el.settingsPerfDetail.textContent = `${line} · Snowglass Tour`;
     }
+  }
+
+  setCoverCallouts(layout) {
+    const wrap = this.el.coverCallouts;
+    if (!wrap) return;
+    if (!layout) {
+      wrap.classList.add('hidden');
+      if (this.el.hudRoot) this.el.hudRoot.classList.remove('cover-clean');
+      return;
+    }
+    wrap.classList.remove('hidden');
+    if (this.el.hudRoot) this.el.hudRoot.classList.toggle('cover-clean', Boolean(layout.cleanHud));
+    const w = window.innerWidth || 1280;
+    const h = window.innerHeight || 800;
+    if (this.el.calloutSvg) this.el.calloutSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+
+    const placeOne = (lineEl, dotEl, tagEl, cfg) => {
+      if (!lineEl || !dotEl || !tagEl || !cfg) return;
+      tagEl.style.left = `${Math.round(cfg.tagX)}px`;
+      tagEl.style.top = `${Math.round(cfg.tagY)}px`;
+      tagEl.style.transform = cfg.alignRight ? 'translate(-100%, -50%)' : 'translate(0, -50%)';
+      const tagW = tagEl.offsetWidth || 0;
+      const anchorX = cfg.alignRight ? cfg.tagX - tagW : cfg.tagX;
+      const anchorY = cfg.tagY;
+      lineEl.setAttribute('x1', String(Math.round(anchorX)));
+      lineEl.setAttribute('y1', String(Math.round(anchorY)));
+      lineEl.setAttribute('x2', String(Math.round(cfg.targetX)));
+      lineEl.setAttribute('y2', String(Math.round(cfg.targetY)));
+      dotEl.setAttribute('cx', String(Math.round(cfg.targetX)));
+      dotEl.setAttribute('cy', String(Math.round(cfg.targetY)));
+    };
+
+    placeOne(this.el.calloutLineSink, this.el.calloutDotSink, this.el.calloutTagSink, layout.sink);
+    placeOne(this.el.calloutLineSnow, this.el.calloutDotSnow, this.el.calloutTagSnow, layout.snow);
   }
 
   showToast(text, tone = 'info', duration = 2.4) {

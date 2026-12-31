@@ -1,6 +1,6 @@
 [
   { "name": "1-cover.jpg", "query": "?shot=cover&seed=1&level=0" },
-  { "name": "2-flip.jpg", "query": "?shot=flip&seed=1&level=0" },
+  { "name": "2-hourglass.jpg", "query": "?shot=coverB&seed=1&level=0" },
   { "name": "3-play.jpg", "query": "?shot=play&seed=1&level=7" },
   { "name": "4-cup.jpg", "query": "?shot=cup&seed=1&level=0" }
 ]

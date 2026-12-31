@@ -398,23 +398,23 @@
     ].map(([r,y])=>new T.Vector2(r,y));
     const chuteGeo=new T.LatheGeometry(chuteProfile,28);
     const chuteMat=new T.MeshPhongMaterial({
-      color:0xe8f6ff,emissive:0x1b3a56,specular:0xffffff,shininess:110,
-      transparent:true,opacity:.18,side:T.DoubleSide,depthWrite:false
+      color:0xeef8ff,emissive:0x234a6b,specular:0xffffff,shininess:110,
+      transparent:true,opacity:.26,side:T.DoubleSide,depthWrite:false
     });
     const chute=new T.Mesh(chuteGeo,chuteMat);
     chute.name='Lake • central snow chute';chute.renderOrder=5;root.add(chute);
-    // Subtle sloped snow collar around the central hole visually showing snow feeding into the neck.
-    const collarGeo=new T.RingGeometry(S.holeVisualRadius*.92,S.holeVisualRadius*2.15,40,4);
+    // Sloped snow collar around the central hole visually showing snow feeding into the neck.
+    const collarGeo=new T.RingGeometry(S.holeVisualRadius*.90,S.holeVisualRadius*2.35,44,4);
     collarGeo.rotateX(-PI/2);
     const cPos=collarGeo.attributes.position;
     for(let i=0;i<cPos.count;i++){
       const d=Math.hypot(cPos.getX(i),cPos.getZ(i));
-      const u=Math.max(0,Math.min(1,(d-S.holeVisualRadius*.92)/(S.holeVisualRadius*1.23)));
-      cPos.setY(i,-.06*(1-u)+.012*u);
+      const u=Math.max(0,Math.min(1,(d-S.holeVisualRadius*.90)/(S.holeVisualRadius*1.45)));
+      cPos.setY(i,-.07*(1-u)+.014*u);
     }
     collarGeo.computeVertexNormals();
     const snowCollar=new T.Mesh(collarGeo,new T.MeshLambertMaterial({
-      color:0xeef6ff,transparent:true,opacity:.52,depthWrite:false
+      color:0xf3f9ff,transparent:true,opacity:.62,depthWrite:false
     }));
     snowCollar.name='Lake • hole snow feed';snowCollar.position.y=.012;root.add(snowCollar);
     // The ring and its snow share a physical opening, including the UV cutout.

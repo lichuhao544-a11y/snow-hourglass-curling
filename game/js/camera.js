@@ -104,6 +104,18 @@ class HourglassCameraController {
       // Balanced macro studio framing: complete snow-capped hourglass, both plaques with table margin, lantern, books, and crisp upper rink.
       pos.set(0.0, 17.6, 129);
       look.set(0.0, -9.18, 0.0);
+    } else if (mode === 'coverA') {
+      // Elevated, closer in-bulb hero rink framing: maximizes house, stones and curved sweep above the compact raised waist.
+      pos.set(0.24, 8.75, 10.75);
+      look.set(0.0, -0.82, 0.35);
+    } else if (mode === 'coverB') {
+      // Exterior elevated 3/4 macro framing: full bronze hourglass & bottom score plaque in frame, clear upper house & lower mound.
+      pos.set(14.5, 32.5, 90.0);
+      look.set(0.0, -10.8, 0.0);
+    } else if (mode === 'playAngle') {
+      // Distinct angled rink perspective for alternate-world play screenshot (avoids duplicating the cover's centered overhead framing).
+      pos.set(5.4, 5.2, 10.4);
+      look.set(-0.3, 0.4, -1.2);
     } else if(mode==='drop'){
       const H=this.config.HOURGLASS;
       const p=smoothstep01(((context.dropProgress||0)-.42)/.58);
@@ -228,7 +240,7 @@ class HourglassCameraController {
         this.mode = this.playViewPreference;
       }
     } else {
-      insideGlass = this.mode === 'aim' || this.mode === 'follow' || this.mode === 'topdown' || this.mode === 'settle';
+      insideGlass = this.mode === 'aim' || this.mode === 'follow' || this.mode === 'topdown' || this.mode === 'settle' || this.mode === 'coverA' || this.mode === 'playAngle';
       this.glassFogFlash = Math.max(0, this.glassFogFlash - dt * 2.5);
       const pose = this.getPresetPose(this.mode, context);
       const damp = 1 - Math.exp(-dt * (this.mode === 'follow' ? 4.8 : 5.5));

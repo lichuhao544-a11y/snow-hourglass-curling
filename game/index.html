@@ -20,8 +20,8 @@
     <div class="hud-top">
       <section class="club-side red">
         <div class="club-crest" aria-hidden="true">❄</div>
-        <div class="club-team"><strong>RED <span>AI</span></strong><div id="stones-red" class="stone-dots"></div><small>STONES LEFT</small></div>
-        <b id="score-red">0</b>
+        <div class="club-team"><strong>RED <span>AI</span></strong><div id="stones-red" class="stone-dots"></div><small id="stones-red-label">8 STONES LEFT</small></div>
+        <div class="score-box"><b id="score-red">0</b><span>PTS</span></div>
       </section>
       <section class="club-event">
         <div class="club-title">SNOWGLASS CURLING</div>
@@ -29,8 +29,8 @@
       </section>
       <section class="club-side blue">
         <div class="club-crest" aria-hidden="true">❄</div>
-        <div class="club-team"><strong>BLUE <span>YOU</span></strong><div id="stones-blue" class="stone-dots"></div><small>STONES LEFT</small></div>
-        <b id="score-blue">0</b>
+        <div class="club-team"><strong>BLUE <span>YOU</span></strong><div id="stones-blue" class="stone-dots"></div><small id="stones-blue-label">8 STONES LEFT</small></div>
+        <div class="score-box"><b id="score-blue">0</b><span>PTS</span></div>
       </section>
     </div>
     <div class="venue-readout">
@@ -53,6 +53,17 @@
     <span id="perf-mini" hidden></span>
 
     <div id="event-toast" class="event-toast" role="status" aria-live="polite"></div>
+
+    <div id="cover-callouts" class="cover-callouts hidden" aria-hidden="true">
+      <svg id="callout-svg" viewBox="0 0 1280 800" preserveAspectRatio="none">
+        <line id="callout-line-sink" class="callout-line sink" x1="0" y1="0" x2="0" y2="0"></line>
+        <circle id="callout-dot-sink" class="callout-dot sink" cx="0" cy="0" r="5"></circle>
+        <line id="callout-line-snow" class="callout-line snow" x1="0" y1="0" x2="0" y2="0"></line>
+        <circle id="callout-dot-snow" class="callout-dot snow" cx="0" cy="0" r="5"></circle>
+      </svg>
+      <div id="callout-tag-sink" class="callout-tag sink">SINK THROUGH THE NECK · 3 PTS</div>
+      <div id="callout-tag-snow" class="callout-tag snow">SNOW DRAINING — ICE GETTING FASTER</div>
+    </div>
 
     <div id="control-bar" class="hidden">
       <div class="shot-line"><b>SHOT TYPE</b><div id="preset-row"></div></div>

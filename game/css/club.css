@@ -2,38 +2,41 @@
 :root{--ink:#172329;--ivory:#F4EDE0;--brass:#C9B28C;--red-team:#BC6258;--blue-team:#719EBD;--frost:#BDD8E4;--ice-text:var(--ivory);--muted-text:var(--frost);--panel-border:#c9b28c87;--brass-soft:#c9b28c}
 body,button,input,select{font-variant-numeric:tabular-nums}
 #hud-root{color:var(--ivory);font-family:var(--font-sans)}
-.hud-top{position:absolute;inset:13px 18px auto;display:flex;align-items:flex-start;justify-content:space-between;gap:0}
+.hud-top{position:absolute;inset:14px 44px auto;display:flex;align-items:flex-start;justify-content:space-between;gap:0}
 .club-side,.club-event,.snow-clock,.venue-readout,#control-bar,.icon-toolbar{
  background:linear-gradient(124deg,#23343af5,#121e23f5);box-shadow:0 3px 14px #09171d47,inset 0 0 0 3px #172329,inset 0 0 0 4px #c9b28c3d;
  border:1px solid var(--brass);border-radius:4px}
-.club-side{display:flex;width:211px;align-items:center;gap:12px;padding:9px 13px;--team:var(--red-team)}
+.club-side{display:flex;width:236px;align-items:center;gap:10px;padding:8px 11px;--team:var(--red-team)}
 .club-side.blue{--team:var(--blue-team);flex-direction:row-reverse}
-.club-crest{display:grid;place-items:center;background:linear-gradient(145deg,var(--team),color-mix(in srgb,var(--team),#000 42%));height:45px;width:34px;font-size:23px;align-self:flex-start;clip-path:polygon(0 0,100% 0,100% 77%,50% 100%,0 77%)}
-.club-team{display:grid;gap:5px}
-.club-team strong{font:700 15px/1 Georgia,serif;letter-spacing:.08em}
-.club-team span:not(.stone-dot){font:11px var(--font-sans);color:var(--brass)}
-.club-team small{font-size:8px;letter-spacing:.13em;color:var(--frost)}
-.club-side b{font:700 32px/1 var(--font-sans);min-width:36px;text-align:center;margin:auto}
-.club-side .stone-dots{display:flex;gap:4px;margin:0}
+.club-crest{display:grid;place-items:center;background:linear-gradient(145deg,var(--team),color-mix(in srgb,var(--team),#000 42%));height:45px;width:30px;font-size:20px;align-self:center;flex:none;clip-path:polygon(0 0,100% 0,100% 77%,50% 100%,0 77%)}
+.club-team{display:grid;gap:4px;flex:1;min-width:0}
+.club-side.blue .club-team{justify-items:end}
+.club-team strong{font:700 14px/1 Georgia,serif;letter-spacing:.07em}
+.club-team span:not(.stone-dot){font:10px var(--font-sans);color:var(--brass)}
+.club-team small{font-size:9px;font-weight:700;letter-spacing:.08em;color:var(--frost);white-space:nowrap}
+.club-side .score-box{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:50px;padding:5px 7px 4px;border-radius:4px;background:rgba(8,14,19,.72);border:1px solid color-mix(in srgb,var(--team),var(--brass) 45%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);flex:none}
+.club-side .score-box b{font:700 28px/1 var(--font-sans);min-width:0;text-align:center;margin:0;color:var(--ivory)}
+.club-side .score-box span{font:700 8px/1.1 var(--font-sans);letter-spacing:.14em;color:var(--brass);margin-top:2px}
+.club-side .stone-dots{display:flex;gap:3px;margin:0}
 .club-side .stone-dot{width:7px;height:7px;box-shadow:none}
 .club-side .stone-dot.on{background:var(--team)}
-.club-side .stone-dot.off{border:1px solid var(--brass);opacity:.6}
+.club-side .stone-dot.off{border:1px solid var(--brass);opacity:.55}
 .club-event{min-width:249px;text-align:center;padding:8px 24px 9px;border-radius:4px 4px 17px 17px}
 .club-title{font:700 15px/1.3 Georgia,serif;letter-spacing:.16em;color:var(--brass)}
 .club-title:before,.club-title:after{content:"✦";font-size:11px;margin:0 8px}
 .club-line{display:flex;align-items:center;justify-content:center;gap:13px;font:600 12px/1.1 var(--font-sans);letter-spacing:.06em;margin-top:4px}
 .club-line .badge.hammer{padding:0 0 0 11px;background:none;border:none;border-left:1px solid #c9b28c99;border-radius:0;font-size:11px}
 .badge.hammer.blue{color:#a4d5f1}.badge.hammer.red{color:#ff9991}
-.venue-readout,.snow-clock{position:absolute;top:86px;width:211px;padding:9px 13px;background:#132028df;color:var(--ivory);font-size:11px}
-.venue-readout{left:18px}.snow-clock{right:18px}
-#hud-level-name{font:600 13px var(--font-serif)}
+.venue-readout,.snow-clock{position:absolute;top:84px;width:236px;padding:8px 12px;background:#132028df;color:var(--ivory);font-size:11px}
+.venue-readout{left:44px}.snow-clock{right:44px}
+#hud-level-name{font:700 12px/1.25 var(--font-serif);letter-spacing:.04em;color:#f6e7c9}
 #hud-level-tag,#hud-rule-pill,#snow-status{font-size:9px;line-height:1.55;letter-spacing:.065em;color:var(--brass)}
 #hud-level-tag{font-size:11px;letter-spacing:.02em;color:#c5dfee;margin-top:3px}#hud-level-tag:empty{display:none}#hud-rule-pill{display:block;margin-top:3px}
 .clock-head{display:flex;align-items:center;justify-content:space-between;font-size:10px;letter-spacing:.075em}
 #snow-pct{font-size:15px}.snow-bar-track{height:4px;margin:4px 0;background:#53636a}
 #snow-bar-fill{background:var(--frost)}#snow-bar-fill.low{background:var(--red-team)}
 #last-pair-flag{display:none}
-.icon-toolbar{position:absolute;bottom:16px;right:17px;padding:6px;display:grid;grid-template-columns:1fr 1fr;gap:2px;pointer-events:auto}
+.icon-toolbar{position:absolute;bottom:16px;right:44px;padding:6px;display:grid;grid-template-columns:1fr 1fr;gap:2px;pointer-events:auto}
 .icon-btn{border:none;border-radius:1px;background:#ffffff06;font-size:11px;padding:6px 7px}
 #hud-turn-banner{top:auto;bottom:130px;letter-spacing:.035em;color:var(--ivory);background:#172329dd;border-radius:3px;border-color:var(--brass);font-size:11px}
 #hud-turn-banner:empty{display:none}
@@ -81,9 +84,9 @@ body,button,input,select{font-variant-numeric:tabular-nums}
 }
 @media(max-width:680px){.hud-top{inset-inline:4px}.club-side{zoom:.65}.club-event{zoom:.65;min-width:0}.venue-readout{left:5px}.snow-clock,.icon-toolbar{right:5px}.slider-group label{letter-spacing:0}.club-crest{display:none}}
 /* Keep the waist clear while the stone is in flight. */
-#hud-root.in-flight #control-bar{left:17px;transform:none;width:auto;bottom:16px;padding:10px}
+#hud-root.in-flight #control-bar{left:44px;transform:none;width:auto;bottom:16px;padding:10px}
 .in-flight .shot-line,.in-flight .slider-group{display:none}
-#hud-root.in-flight #hud-turn-banner{left:17px;bottom:88px;transform:none;font-size:12px}
+#hud-root.in-flight #hud-turn-banner{left:44px;bottom:88px;transform:none;font-size:12px}
 #hud-root.in-flight .icon-toolbar{top:auto;bottom:16px}
 @media(max-height:600px){
  #hud-root.in-flight #hud-turn-banner{bottom:67px;font-size:10px;padding:4px 8px}
@@ -93,3 +96,16 @@ body,button,input,select{font-variant-numeric:tabular-nums}
  .club-event{padding-block:6px}
  .clock-head,#snow-status,.venue-readout #hud-rule-pill{font-size:12px}
 }
+/* Mechanism callout labels with leader lines for cover framing (legible at 768px width). */
+.cover-callouts{position:fixed;inset:0;pointer-events:none;z-index:12}
+#callout-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.callout-line{stroke-width:2.4;stroke-linecap:round;filter:drop-shadow(0 2px 4px rgba(0,0,0,.85))}
+.callout-line.sink{stroke:#ffd982}
+.callout-line.snow{stroke:#bce8ff}
+.callout-dot{stroke:#101922;stroke-width:2;filter:drop-shadow(0 1px 4px rgba(0,0,0,.9))}
+.callout-dot.sink{fill:#ffe08c}
+.callout-dot.snow{fill:#d9f3ff}
+.callout-tag{position:absolute;padding:7px 14px;border-radius:4px;font:800 15px/1.15 var(--font-sans);letter-spacing:.06em;white-space:nowrap;box-shadow:0 6px 20px rgba(4,10,16,.78),inset 0 0 0 1px rgba(255,255,255,.12);text-shadow:0 1px 3px rgba(0,0,0,.85)}
+.callout-tag.sink{background:linear-gradient(135deg,rgba(26,22,16,.93),rgba(44,31,14,.94));border:1.5px solid #ffd982;color:#ffefc2}
+.callout-tag.snow{background:linear-gradient(135deg,rgba(14,29,40,.93),rgba(19,43,58,.94));border:1.5px solid #a9e0ff;color:#e6f7ff}
+#hud-root.cover-clean #hud-turn-banner,#hud-root.cover-clean .icon-toolbar{display:none}

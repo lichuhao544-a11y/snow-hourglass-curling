@@ -7,124 +7,259 @@
   const floor=H.lowerFloorY, top=H.upperDomeTopY, neck=H.neckY, R=H.baseRadius*1.155;
   const lathe=(pairs,n=64)=>new T.LatheGeometry(pairs.map(([r,y])=>new T.Vector2(r,y)),n);
 
-  // The rink camera sits inside the physical bell. Project a cutaway at its
-  // near plane so the opaque ice cannot hide the waist and collector. Cache
-  // the brass, wood and Fresnel bands. Only the small center strip animates.
+  // The rink camera sits inside the physical bell. Project a cutaway vessel at
+  // its near plane showing the upper bell, constricted neck, snow stream, lower
+  // collector bulb, mound and actually sunk stones. Cache static glass/wood.
   function makeCutaway(stream,mound,peak,surface){
     const layer=document.createElement('div');
-    layer.style.cssText='position:fixed;inset:0;pointer-events:none;overflow:hidden';
+    layer.style.cssText='position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:6';
     layer.setAttribute('aria-hidden','true');
     const rim=document.createElement('canvas'), chute=document.createElement('canvas');
-    rim.width=1600;rim.height=1000;chute.width=900;chute.height=190;
+    rim.width=1600;rim.height=1000;chute.width=1280;chute.height=300;
     rim.style.cssText='position:absolute;inset:0;width:100%;height:100%';
-    chute.style.cssText='position:absolute;left:21.875%;width:56.25%;height:19%;bottom:0';
+    chute.style.cssText='position:absolute;left:10%;width:80%;height:30%;bottom:0';
     layer.append(chute,rim);
     document.getElementById('game-canvas').after(layer);
     const c=rim.getContext('2d'),d=chute.getContext('2d');
-    d.translate(180,0);
     const rand=seeded(912);
     function gradient(x,y,w,h,colors){
       const g=c.createLinearGradient(x,y,x+w,y+h);
-      colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));
+      colors.forEach((col,i)=>g.addColorStop(i/(colors.length-1),col));
       return g;
     }
+    // Compact hourglass waist (y=792..824) that keeps dark outer margin <= 13%
+    // while giving the upper rink maximum weight and framing the full lower snow mound.
     function curve(offset){
       const a=new Path2D();
-      a.moveTo(180+offset,-25);
-      a.bezierCurveTo(10+offset,189,21+offset,511,203+offset,660);
-      a.bezierCurveTo(387+offset,811-offset,756+offset,818-offset,756+offset,883);
-      a.bezierCurveTo(756+offset,917+offset,503+offset,915+offset,388+offset,1015);
+      a.moveTo(118+offset,-25);
+      a.bezierCurveTo(10+offset,195,12+offset,520,148+offset,664);
+      a.bezierCurveTo(298+offset,790-offset*.6,734+offset,758-offset*.6,734+offset,804);
+      a.bezierCurveTo(734+offset,848+offset*.6,386+offset,836+offset*.6,246+offset,942);
+      a.bezierCurveTo(192+offset,984+offset*.4,166+offset,1006,148+offset,1022);
       return a;
     }
-    function stroke(p,color,width){
-      c.strokeStyle=color;c.lineWidth=width;c.stroke(p);
+    function stroke(p,col,width){
+      c.strokeStyle=col;c.lineWidth=width;c.stroke(p);
     }
     for(let side=0;side<2;side++){
       c.save();
       if(side){c.translate(1600,0);c.scale(-1,1);}
       const mask=curve(0);
-      mask.lineTo(-10,1020);mask.lineTo(-10,-25);mask.closePath();
-      c.fillStyle=gradient(0,0,0,1000,['#15141a','#34201a','#120f13','#302019','#140f10']);c.fill(mask);
+      mask.lineTo(-10,1022);mask.lineTo(-10,-25);mask.closePath();
+      c.fillStyle=gradient(0,0,0,1000,['#14131a','#2d1c16','#161116','#2a1a14','#130e10']);
+      c.fill(mask);
       c.save();c.clip(mask);
-      for(const [x,y,r] of [[189,804,130],[304,925,46],[138,681,51],[423,887,26],[384,899,14],[88,196,88]]){
+      for(const [x,y,r] of [[186,742,140],[345,786,78],[122,612,68],[492,764,46],[264,895,66],[78,196,96]]){
         const g=c.createRadialGradient(x,y,1,x,y,r);
-        g.addColorStop(0,'#ffdab789');g.addColorStop(.55,'#ed934446');g.addColorStop(1,'#fc8e3500');
+        g.addColorStop(0,'#ffd6ad34');g.addColorStop(.55,'#e0893d18');g.addColorStop(1,'#fc8e3500');
         c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
       }
       c.restore();
-      // Schlick approximation across the inner grazing angle.
-      for(let i=0;i<42;i++){
-        const f=.035+.965*Math.pow(1-Math.sqrt(i/42),5);
-        stroke(curve(i*1.8),'rgba(205,231,255,'+f*.46+')',3.6);
+      // Schlick approximation across the inner blown-glass wall.
+      for(let i=0;i<38;i++){
+        const f=.04+.96*Math.pow(1-Math.sqrt(i/38),4.8);
+        stroke(curve(i*1.7),'rgba(208,234,255,'+f*.48+')',3.4);
       }
-      stroke(curve(0),'#ffdfbc9f',6);
-      stroke(curve(4),'#522f2073',4);
-      stroke(curve(9),'#fff4dc88',2);
-      stroke(curve(18),'#fff6ec38',1.4);
-      c.shadowColor='#ffb362';c.shadowBlur=12;
-      stroke(curve(1),gradient(0,0,0,1000,['#ffffff11','#ffeaad','#ffffff00','#ffefd9','#ffdba622','#fff']),2.8);
-      const flash=curve(26);
-      c.setLineDash([76,24,14,420,128,24,36,296,98,201]);c.lineDashOffset=side?30:61;
-      stroke(flash,'#ffefcc79',7);
+      stroke(curve(0),'#ffe4c4b4',5.5);
+      stroke(curve(4),'#522f2078',3.8);
+      stroke(curve(9),'#fff6e299',2.2);
+      stroke(curve(17),'#e2f2ff48',1.6);
+      c.shadowColor='#ffb362';c.shadowBlur=11;
+      stroke(curve(1),gradient(0,0,0,1000,['#ffffff14','#ffeaad','#ffffff00','#ffefd9','#ffdba655','#fff8e6']),2.8);
+      const flash=curve(24);
+      c.setLineDash([76,24,14,360,128,24,36,240,98,180]);c.lineDashOffset=side?30:61;
+      stroke(flash,'#ffefcc82',6.5);
       c.setLineDash([]);c.shadowBlur=0;
-      for(let i=0;i<1850;i++){
-        const x=rand()*800,y=rand()*1050;
+      for(let i=0;i<1500;i++){
+        const x=rand()*800,y=rand()*1020;
         if(c.isPointInStroke(flash,side?1600-x:x,y))continue;
-        c.fillStyle='rgba(255,246,216,'+(.11+rand()*.56)+')';
+        c.fillStyle='rgba(255,246,216,'+(.10+rand()*.50)+')';
         if(c.isPointInPath(mask,side?1600-x:x,y))continue;
-        if(x<149 || y>776)c.fillRect(x,y,rand()*2,rand()*3);
+        if(x<136 || y>708)c.fillRect(x,y,rand()*2,rand()*2.8);
       }
-      // Turned walnut spindle and burnished brass collars.
-      c.translate(32,0);
+      // Slender turned walnut & antique bronze side column framing the vessel.
+      c.translate(18,0);
       const wood=['#120b08','#875139','#412418','#271713','#160f10','#38211b','#ac6a3b'];
       const gold=['#432715','#ffe49f','#b67c48','#61341a','#372215','#7c4e2c','#ffd59a','#543422'];
-      function bead(y,w,h,colors){
-        c.beginPath();c.roundRect(-w/2,y,w,h,Math.min(8,h/2));
-        c.fillStyle=gradient(-w/2,0,w,0,colors);c.fill();
-        c.strokeStyle='#180d09';c.lineWidth=1.5;c.stroke();
-        c.fillStyle='#ffe9af66';c.fillRect(-w/2+3,y+1,w-6,1.4);
+      function bead(y,w,h,cols){
+        c.beginPath();c.roundRect(-w/2,y,w,h,Math.min(7,h/2));
+        c.fillStyle=gradient(-w/2,0,w,0,cols);c.fill();
+        c.strokeStyle='#180d09';c.lineWidth=1.4;c.stroke();
+        c.fillStyle='#ffe9af66';c.fillRect(-w/2+2,y+1,w-4,1.3);
       }
-      bead(-10,49,1030,wood);
-      for(let j=0;j<720;j++){
+      bead(-10,30,1030,wood);
+      for(let j=0;j<420;j++){
         c.fillStyle=rand()<.47?'#0c060634':'#d39c5e27';
-        c.fillRect(rand()*44-22,rand()*1000,rand()*1.8,rand()*25);
+        c.fillRect(rand()*26-13,rand()*1000,rand()*1.5,rand()*22);
       }
-      for(const y of [153,624,837]){
-        bead(y-14,58,11,gold);bead(y,68,19,gold);bead(y+18,61,34,wood);
-        bead(y+51,68,17,gold);bead(y+69,56,9,gold);
+      for(const y of [150,625,840]){
+        bead(y-11,38,8,gold);bead(y,44,15,gold);bead(y+14,39,26,wood);
+        bead(y+39,44,13,gold);bead(y+53,36,7,gold);
       }
       c.restore();
     }
-    const bg=d.createLinearGradient(0,0,0,190);
-    ['#8e99a6','#39323a','#14121a','#3e3334'].forEach((ink,i)=>bg.addColorStop(i/3,ink));
-    const ice=d.createLinearGradient(114,0,382,0);
-    ['#655c60','#dda775','#fffbef','#abbaca','#7c8192'].forEach((ink,i)=>ice.addColorStop(i/4,ink));
-    return function showCutaway(visible,sliding){
+    const bg=d.createLinearGradient(0,0,0,300);
+    ['#1d2a38','#161f2b','#141620','#221c1d'].forEach((ink,i)=>bg.addColorStop(i/3,ink));
+    const snowGrad=d.createLinearGradient(140,125,1140,298);
+    ['#86a2be','#c7dff0','#f7fbff','#e6eff8','#a8bdd4'].forEach((ink,i)=>snowGrad.addColorStop(i/4,ink));
+    function drawLowerStone(ctx2,cx,cy,team,tilt,scale){
+      ctx2.save();
+      ctx2.translate(cx,cy);
+      ctx2.rotate(tilt);
+      ctx2.scale(scale,scale);
+      // Soft snow depression shadow under the resting stone.
+      ctx2.fillStyle='rgba(15,28,45,0.42)';
+      ctx2.beginPath();ctx2.ellipse(0,9,22,8.5,0,0,TAU);ctx2.fill();
+      // Granite lower body.
+      const bodyG=ctx2.createLinearGradient(-19,-7,19,8);
+      bodyG.addColorStop(0,'#4f545e');bodyG.addColorStop(0.42,'#8d95a2');bodyG.addColorStop(0.75,'#5e646e');bodyG.addColorStop(1,'#3a3f48');
+      ctx2.fillStyle=bodyG;
+      ctx2.beginPath();ctx2.ellipse(0,2,19.5,9.5,0,0,TAU);ctx2.fill();
+      ctx2.strokeStyle='rgba(20,26,34,0.65)';ctx2.lineWidth=1.2;ctx2.stroke();
+      // Team enamel crown & handle.
+      const isBlue=team==='player';
+      const capG=ctx2.createRadialGradient(-4,-5,2,0,-3,15);
+      capG.addColorStop(0,isBlue?'#6bc8ff':'#ff7d6b');
+      capG.addColorStop(0.65,isBlue?'#1c75ba':'#c8342b');
+      capG.addColorStop(1,isBlue?'#124a78':'#7e1d18');
+      ctx2.fillStyle=capG;
+      ctx2.beginPath();ctx2.ellipse(0,-3.5,14.5,6.6,0,0,TAU);ctx2.fill();
+      ctx2.strokeStyle=isBlue?'#bfe8ff':'#ffc4b8';ctx2.lineWidth=2.4;ctx2.lineCap='round';
+      ctx2.beginPath();ctx2.moveTo(-5,-5.5);ctx2.quadraticCurveTo(0,-12,7,-6.5);ctx2.stroke();
+      // Light snow dusting along bottom lip.
+      ctx2.fillStyle='rgba(244,250,255,0.72)';
+      ctx2.beginPath();ctx2.ellipse(0,9.5,16,3.4,0,0,TAU);ctx2.fill();
+      ctx2.restore();
+    }
+    return function showCutaway(visible,sliding,stones){
       if(layer.hidden===visible)layer.hidden=!visible;
       if(!visible)return;
-      layer.style.transform=sliding?'none':'scale(1.07,1.32)';
-      if(!sliding){d.clearRect(-180,0,900,190);return;}
-      d.clearRect(-180,0,900,190);
-      d.fillStyle=bg;d.beginPath();d.moveTo(-180,190);d.lineTo(-180,73);
-      d.quadraticCurveTo(270,-51,720,73);d.lineTo(720,190);d.fill();
-      const height=y=>11+(H.upperDeckY-y)*7.8;
-      const top=height(mound.position.y+mound.scale.y*peak);
-      d.beginPath();d.moveTo(-180,190);
-      for(let i=-450;i<=450;i+=2){
-        const y=height(mound.position.y+mound.scale.y*surface(i/15,0));
-        d.lineTo(270+i,y+1.4*Math.sin(i*i+.21*i));
+      layer.style.transform=sliding?'none':'scale(1.04,1.16)';
+      d.clearRect(0,0,1280,300);
+      if(!sliding)return;
+      // Lower collector glass interior backing aligned with the compact raised waist.
+      d.save();
+      d.beginPath();
+      d.moveTo(574,64);d.lineTo(706,64);
+      d.bezierCurveTo(706,138,1010,132,1152,240);
+      d.lineTo(1224,300);d.lineTo(56,300);
+      d.lineTo(128,240);
+      d.bezierCurveTo(270,132,574,138,574,64);
+      d.closePath();
+      d.fillStyle=bg;
+      d.fill();
+      d.clip();
+      // Subtle warm interior hearth bounce inside the lower glass bulb.
+      const bounceL=d.createRadialGradient(320,235,10,320,235,240);
+      bounceL.addColorStop(0,'rgba(255,176,94,0.22)');bounceL.addColorStop(1,'rgba(255,176,94,0)');
+      d.fillStyle=bounceL;d.fillRect(60,90,520,210);
+      const bounceR=d.createRadialGradient(960,235,10,960,235,240);
+      bounceR.addColorStop(0,'rgba(168,216,255,0.18)');bounceR.addColorStop(1,'rgba(168,216,255,0)');
+      d.fillStyle=bounceR;d.fillRect(700,90,520,210);
+
+      // Snow mound projected from the actual 3D lower snowdrift height.
+      const mapY=y=>44+(H.upperDeckY-y)*9.25;
+      const peakY=Math.max(154,Math.min(222,mapY(mound.position.y+mound.scale.y*peak)-12));
+      d.beginPath();
+      d.moveTo(56,300);
+      for(let px=-580;px<=580;px+=6){
+        const wx=px/34;
+        const surfY=mound.position.y+mound.scale.y*surface(wx,0);
+        const sy=Math.max(peakY,Math.min(296,mapY(surfY)-12+1.6*Math.sin(px*.11)));
+        d.lineTo(640+px,sy);
       }
-      d.lineTo(720,190);d.fillStyle=ice;d.fill();
-      if(!stream.visible)return;
-      const pos=stream.geometry.attributes.position.array;
-      d.fillStyle='#fffaf1';
-      for(let i=0;i<stream.geometry.drawRange.count*3;i+=3){
-        const x=270+pos[i]*23,y=height(pos[i+1]);
-        const size=1.05+(i%7)*.27;
-        d.globalAlpha=.35+i%5*.14;
-        d.fillRect(x,y,size,size*(y<top?1.42:1));
+      d.lineTo(1224,300);
+      d.closePath();
+      d.fillStyle=snowGrad;
+      d.fill();
+      // Crisp lit snow crest & subtle shadow side for 3D conical volume.
+      const shadeG=d.createLinearGradient(640,peakY,1120,290);
+      shadeG.addColorStop(0,'rgba(255,255,255,0.28)');
+      shadeG.addColorStop(0.5,'rgba(128,162,196,0.10)');
+      shadeG.addColorStop(1,'rgba(44,68,98,0.34)');
+      d.fillStyle=shadeG;
+      d.fill();
+      d.strokeStyle='rgba(255,255,255,0.72)';d.lineWidth=2.2;
+      d.beginPath();
+      for(let px=-520;px<=520;px+=8){
+        const wx=px/34;
+        const sy=Math.max(peakY,Math.min(296,mapY(mound.position.y+mound.scale.y*surface(wx,0))-12));
+        if(px===-520)d.moveTo(640+px,sy);else d.lineTo(640+px,sy);
       }
-      d.globalAlpha=1;
+      d.stroke();
+
+      // Render actually sunk & sinking stones from physics.world.stones on the lower mound.
+      if(Array.isArray(stones)){
+        const sunkList=stones.filter(st=>st.state==='sunk'||(st.state==='sinking'&&st.sinkAnimProgress>.28));
+        sunkList.forEach((st,idx)=>{
+          if(st.state==='sinking'){
+            const p=st.sinkAnimProgress;
+            const sy=60+p*(peakY-26);
+            const sx=640+(st.sinkLandX||0)*14*Math.max(0,p-.45);
+            drawLowerStone(d,sx,sy,st.team,p*1.4,0.92);
+          }else{
+            const rawX=st.sinkLandX??((idx%2===0?-1:1)*(3.2+idx*1.8));
+            const clampedX=Math.max(-12.2,Math.min(12.2,rawX*1.38+(Math.abs(rawX)<2.4?(idx%2===0?-4.0:4.0):0)));
+            const sx=640+clampedX*28;
+            const baseY=Math.max(peakY+10,Math.min(274,mapY(mound.position.y+mound.scale.y*surface(clampedX*.74,st.sinkLandZ||0))-10));
+            const slopeTilt=clampedX>0?.24:-.24;
+            drawLowerStone(d,sx,baseY,st.team,slopeTilt,1.20);
+          }
+        });
+      }
+
+      // Thick, granular snow cascade pouring cleanly through the waist (legible as falling snow at 768px width).
+      if(stream.visible){
+        const outerMist=d.createLinearGradient(640,42,640,peakY+30);
+        outerMist.addColorStop(0,'rgba(224,242,255,0.48)');
+        outerMist.addColorStop(0.55,'rgba(244,250,255,0.62)');
+        outerMist.addColorStop(1,'rgba(230,244,255,0.14)');
+        d.fillStyle=outerMist;
+        d.beginPath();
+        d.moveTo(604,42);d.lineTo(676,42);
+        d.quadraticCurveTo(664,116,690,peakY+22);
+        d.lineTo(590,peakY+22);
+        d.quadraticCurveTo(616,116,604,42);
+        d.closePath();
+        d.fill();
+
+        const streamCore=d.createLinearGradient(640,42,640,peakY+24);
+        streamCore.addColorStop(0,'rgba(248,252,255,0.88)');
+        streamCore.addColorStop(0.55,'rgba(255,255,255,0.96)');
+        streamCore.addColorStop(1,'rgba(242,250,255,0.28)');
+        d.fillStyle=streamCore;
+        d.beginPath();
+        d.moveTo(617,42);d.lineTo(663,42);
+        d.quadraticCurveTo(654,112,670,peakY+18);
+        d.lineTo(610,peakY+18);
+        d.quadraticCurveTo(626,112,617,42);
+        d.closePath();
+        d.fill();
+
+        // Dense granular falling snow flakes projected from the real 3D stream particles.
+        const pos=stream.geometry.attributes.position.array;
+        const drawCount=Math.min(stream.geometry.drawRange.count,pos.length/3);
+        d.fillStyle='#ffffff';
+        for(let i=0;i<drawCount*3;i+=3){
+          const spread=1.0+Math.max(0,(mapY(pos[i+1])-88)/110)*0.75;
+          const px=640+pos[i]*44*spread;
+          const py=Math.max(44,Math.min(peakY+28,mapY(pos[i+1])+4));
+          const sz=2.1+(i%7)*0.55;
+          d.globalAlpha=.46+(i%5)*.13;
+          d.beginPath();
+          d.arc(px,py,sz*0.56,0,TAU);
+          d.fill();
+        }
+        d.globalAlpha=1;
+        // Soft powder splash cloud where the falling snow impacts the lower cone.
+        const splash=d.createRadialGradient(640,peakY+4,4,640,peakY+8,76);
+        splash.addColorStop(0,'rgba(255,255,255,0.86)');
+        splash.addColorStop(0.45,'rgba(235,246,255,0.38)');
+        splash.addColorStop(1,'rgba(235,246,255,0)');
+        d.fillStyle=splash;
+        d.fillRect(560,peakY-42,160,104);
+      }
+      d.restore();
     };
   }
 
@@ -371,26 +506,25 @@
     // One continuous path from the central aperture through the waist.
     // Each grain starts inside the brass lip, accelerates, then settles at
     // its own local surface height. There are no emitters under the deck.
-    const rim=S.holeVisualRadius, count=1060;
+    const rim=S.holeVisualRadius, count=2100;
     const cloud=new T.BufferGeometry(), xyz=new Float32Array(count*3);
     const data=Array.from({length:count},()=>[rand(),rand()*TAU,rand(),rand()]);
     cloud.setAttribute('position',new T.BufferAttribute(xyz,3));
-    const fallMat=new T.PointsMaterial({size:.622,map:softSprite(),transparent:true,depthWrite:false,
-      color:0xfffbf5,opacity:.94});
-    // Resolve individual flecks against the dark opening, then let the
-    // grains catch the lantern as they emerge below the pinch.
+    const fallMat=new T.PointsMaterial({size:.96,map:softSprite(),transparent:true,depthWrite:false,
+      color:0xffffff,opacity:.98});
+    // Keep aperture-lip snowflakes legible at 768px width while thickening down the waist.
     fallMat.onBeforeCompile=shader=>{
       shader.vertexShader=shader.vertexShader.replace('#include <logdepthbuf_vertex>',
-        'gl_PointSize*=mix(.32,1.5,smoothstep(-.12,8.2,-position.y));\n#include <logdepthbuf_vertex>');
+        'gl_PointSize*=mix(.92,2.05,smoothstep(-.06,7.2,-position.y));\n#include <logdepthbuf_vertex>');
     };
     const stream=new T.Points(cloud,fallMat);
     stream.name='Center hole snow cascade';stream.renderOrder=7;stream.frustumCulled=false;root.add(stream);
     let scale=1,rate=1,time=0,last,clockRate=1;
     function setSnowFlow(level,surge,flip){
-      scale=.66+.34*level;
+      scale=.78+.34*level;
       rate=surge?clockRate:1;
       stream.visible=level>0 || flip;
-      cloud.setDrawRange(0,Math.floor(count*(surge||flip?1:.61+.33*level)));
+      cloud.setDrawRange(0,Math.floor(count*(surge||flip?1:.72+.28*level)));
       mound.scale.y=.781+.219*(1-level);
     }
     function animate(t,flip){
@@ -403,19 +537,19 @@
       for(let i=0;i<count;i++){
         const [p,a,b,d]=data[i],u=(p+time*(.58+d*.20))%1;
         const phase=u<0?1+u:u;
-        const entry=.047;
+        const entry=.165;
         const travel=Math.max(0,(phase-entry)/(1-entry));
         const f=travel*.54+travel*travel*.46;
-        // As grains approach the neck they converge, then disperse slightly.
+        // As grains approach the neck they converge into a readable white column, then fan onto the lower mound.
         const below=Math.max(0,(f-pinch)/(1-pinch));
-        const width=rim*(.61+.35*Math.max(0,1-f/pinch)+below*below*(b>.86?2.13:.45));
-        const r=width*scale*Math.pow(b,1.24);
+        const width=rim*(.76+.36*Math.max(0,1-f/pinch)+below*below*(b>.80?2.45:.68));
+        const r=width*scale*Math.pow(b,1.12);
         if(phase<entry){
           const v=phase/entry;
-          const feed=rim*(1.31+d*.24)*(1-v)+r*v;
-          const angle=a-.24*(1-v);
+          const feed=rim*(1.62+d*.36)*(1-v)+r*v;
+          const angle=a-.58*(1-v);
           xyz[i*3]=feed*Math.cos(angle);
-          xyz[i*3+1]=yTop+.049*(1-v)+.084*Math.sin(PI*v);
+          xyz[i*3+1]=yTop+.072*(1-v)+.075*Math.sin(PI*v)-.18*v*v;
           xyz[i*3+2]=feed*Math.sin(angle);
           continue;
         }
