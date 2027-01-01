@@ -22,7 +22,7 @@ body,button,input,select{font-variant-numeric:tabular-nums}
 .club-side .stone-dot.on{background:var(--team)}
 .club-side .stone-dot.off{border:1px solid var(--brass);opacity:.55}
 .club-event{min-width:249px;text-align:center;padding:8px 24px 9px;border-radius:4px 4px 17px 17px}
-.club-title{font:700 15px/1.3 Georgia,serif;letter-spacing:.16em;color:var(--brass)}
+.club-title{font:700 clamp(10px,1vw,14px)/1.45 Georgia,serif;letter-spacing:.055em;color:var(--brass)}
 .club-title:before,.club-title:after{content:"✦";font-size:11px;margin:0 8px}
 .club-line{display:flex;align-items:center;justify-content:center;gap:13px;font:600 12px/1.1 var(--font-sans);letter-spacing:.06em;margin-top:4px}
 .club-line .badge.hammer{padding:0 0 0 11px;background:none;border:none;border-left:1px solid #c9b28c99;border-radius:0;font-size:11px}
@@ -139,3 +139,16 @@ body,button,input,select{font-variant-numeric:tabular-nums}
   height:calc(clamp(101px,15vh,130px) + 32px);
   background:linear-gradient(to bottom,transparent,#251b18 31px,#14232b 36px,#0c151c);
 }
+
+/* The follow replay keeps its original optics. Only grade the rink and its skyline. */
+.neck-view #game-canvas{filter:brightness(1.10) saturate(1.11)}
+.neck-view::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;
+  background:linear-gradient(#07112368,transparent 24%),
+    linear-gradient(135deg,#050b188e 24%,transparent 29%),
+    linear-gradient(225deg,#050b188e 24%,transparent 29%)}
+.neck-view #game-canvas+div{transform-origin:center bottom;transform:scaleY(1.4)}
+.neck-view .callout-tag.sink{font-size:2.56vw;padding:.34em .54em;letter-spacing:-.02em;
+  border-radius:.48vw;box-shadow:0 4px 14px #0b101959}
+.neck-view #house-view canvas{filter:brightness(1.05)}
+.neck-view #game-canvas+div canvas:first-child{mask-image:linear-gradient(transparent 15%,black 26%)}
+.neck-view #callout-dot-sink{r:4px;stroke-width:2px}

@@ -1,7 +1,7 @@
 // World units are meters, seconds and radians. The neck is at the XZ origin.
 // Both teams deliver from +Z.
 const GAME_META = {
-  title: 'SNOWGLASS CURLING: snow drains, ice speeds up — sink through the neck · 8 worlds · 16 stones · 5 AI skips · 12-team cup',
+  title: '3D CURLING IN A SNOW HOURGLASS: snow drains, ice speeds up — sink through the neck · 8 worlds · 16 stones · 5 AI skips',
   subtitle: 'The Winter Collection',
   version: '2.0.0',
   scaleCaption: '8 WORLDS · 12-TEAM CUP · UP TO 16 STONES/END',

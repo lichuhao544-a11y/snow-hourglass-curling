@@ -345,7 +345,7 @@ function createPlaqueCanvasRig(config) {
       ctx.textAlign = 'center';
       ctx.fillStyle = '#23170c';
       ctx.font = 'bold 83px Georgia, serif';
-      ctx.fillText('Snowglass Curling', 512, 135, 763);
+      ctx.fillText('3D Curling in a Snow Hourglass', 512, 135, 763);
 
       ctx.strokeStyle = '#6b4c28';
       ctx.lineWidth = 3;
@@ -438,12 +438,12 @@ function createSubPlaqueRig() {
     } else {
       ctx.font = '600 30px Georgia, serif';
       ctx.fillStyle = '#e5cf9f';
-      ctx.fillText(statusLine || 'SNOWGLASS CURLING · WINTER CUP', 384, 57);
+      ctx.fillText(statusLine || '3D CURLING IN A SNOW HOURGLASS', 384, 57);
     }
     tex.needsUpdate = true;
   }
 
-  update(false, 'SNOWGLASS CURLING · WINTER CUP');
+  update(false, '3D CURLING IN A SNOW HOURGLASS');
   return { canvas, texture: tex, update };
 }
 

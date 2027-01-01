@@ -726,6 +726,38 @@ class SnowHourglassGame {
       const a=this.ai.plan(team,'draw',x,z,spin,null,3);
       return playRealShot(team,+a.aimAngle.toFixed(3),+a.speed.toFixed(2),spin);
     };
+    if(shotName==='neck'||shotName==='sink'){
+      // Keep the live follow camera and the actual broom marks.
+      window.SnowCurling.replayOpeningEnds(this);
+      for(const args of [[-2.67,-.15],[1.53,.1],[-1.55,1.13],[2.74,1.08],
+        [1.3,2.72],[-2.73,3.62],[2.25,5.31]])deliver(...args);
+      const rock=playRealShot('player',-.09907,9.126,1,false,0);
+      const advance=()=>{
+        this.physics.setSweepActive(rock.z<18 && rock.z>10 && rock.state==='active');
+        const events=this.physics.stepFixed(this.config.PHYSICS.fixedDt,world,[],{recordTrail:true,drainSnow:true});
+        this.rules.handlePhysicsEvents(events);
+      };
+      for(let i=0;i<500 && rock.z>15.2;i++)advance();
+      this.phase='sliding-player';
+      this.hideControlsForShot=true;
+      this.isNeckCover=shotName==='neck';
+      this.isSinkCloseup=shotName==='sink';
+      if(this.isNeckCover){
+        this.cameraCtrl.setMode('coverA');
+        this.cameraCtrl.snapToMode('coverA',{activeStone:rock});
+      }else{
+        for(let i=0;i<1600 && rock.sinkAnimProgress<.07;i++)advance();
+        if(rock.state!=='sinking')throw new Error('Replay missed the neck');
+        this.cameraCtrl.setMode('settle');
+        this.camera.position.set(1.18,2.55,5.26);
+        this.camera.lookAt(0,0,.12);
+      }
+      this.hud.updateIntroVisuals(false,4,0);
+      this.syncVisualsAndPlaque();
+      this.updateDynamicMeshes(0);
+      document.body.classList.add(this.isNeckCover?'neck-view':'sink-view');
+      return;
+    }
     // A tap back, two wings and a pair of guards. Only delivery inputs are scripted.
     if(shotName!=='cup'){
       for(const args of [[-.75,.8],[-.44,.36],[1.85,-.65,.15],[-2.15,-.45,-.1],
@@ -953,7 +985,7 @@ class SnowHourglassGame {
       lastPairActive: this.rules.end.lastPairActive,
       caption: this.config.GAME_META.scaleCaption,
       introMode: this.phase === 'intro',
-      subCaption: this.phase === 'flip' ? 'TURNING THE HOURGLASS · NEXT VENUE' : 'SNOWGLASS CURLING · WINTER CUP',
+      subCaption: this.phase === 'flip' ? 'TURNING THE HOURGLASS · NEXT VENUE' : '3D CURLING IN A SNOW HOURGLASS',
     };
 
     const handShadowOpacity =
@@ -1221,7 +1253,7 @@ class SnowHourglassGame {
       this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
     }
     this.scene.fog.density=isCoverB ? .0014 : .0082-.00665*macro;
-    this.hourglassAssembly.refs.neckStreamMat.size=isCoverB ? .94 : .52+.06*THREE.MathUtils.smoothstep(eye.z,18,36)+.32*macro;
+    this.hourglassAssembly.refs.neckStreamMat.size=this.isSinkCloseup?.125:this.isNeckCover?.23:isCoverB ? .94 : .52+.06*THREE.MathUtils.smoothstep(eye.z,18,36)+.32*macro;
     const rinkView=inside && ['follow','aim','coverA'].includes(this.cameraCtrl.mode) &&
       ['sliding-player','sliding-ai','player-aim','ai-think'].includes(this.phase);
     const sliding=this.phase.startsWith('sliding-');
@@ -1237,9 +1269,9 @@ class SnowHourglassGame {
       const inset=Math.max(28,w*.042);
       this.hud.setCoverCallouts({
         cleanHud:this.screenshotFrozen,
-        sink:{targetX:x,targetY:y,tagX:inset,tagY:h*(isCoverB?.265:.304),
+        sink:{targetX:x,targetY:y,tagX:inset,tagY:h*(this.isNeckCover?.321:isCoverB?.265:.304),
           flank:this.cameraCtrl.mode==='coverA',alignRight:false},
-        snow:{targetX:w*.51,targetY:h*(isCoverB?.57:aiming?.758:.894),
+        snow:{targetX:w*.51,targetY:h*(this.isNeckCover?.823:isCoverB?.57:aiming?.758:.894),
           tagX:w-inset,tagY:h*(aiming?.718:.83),alignRight:true},
       });
     }else {

@@ -1,4 +1,4 @@
-# SNOWGLASS CURLING: snow drains, ice speeds up — sink through the neck · 8 worlds · 16 stones · 5 AI skips · 12-team cup
+# 3D CURLING IN A SNOW HOURGLASS: snow drains, ice speeds up — sink through the neck · 8 worlds · 16 stones · 5 AI skips
 
 [![make.fun Competition](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
 [![Live Rank](https://make.fun/badge/best-curling-game-20261228-2125/lichuhao544-a11y/snow-hourglass-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
@@ -31,7 +31,7 @@ Start at Pine Lodge and play through every venue. A match win lets you choose an
 | Clocktower | A gold ring marks three seconds of faster snow loss. |
 | Ice Palace | Use less power on the slickest ice of the tour. |
 
-The four views in `shots.json` show a sweeping delivery down the long sheet at Pine Lodge (`1-cover.jpg`), the full exterior hourglass during live play (`2-hourglass.jpg`), an angled match view at the Ice Palace (`3-play.jpg`), and the 12-team cup bracket (`4-cup.jpg`). The first three views replay seven alternating throws, including a tap back. The cover freezes the eighth delivery during sweeping. The cup uses the seeded play-in results. The regulation cap is eight stones per side. Snow exhaustion can shorten an end and a tied match triggers a full extra end. Use `?shot=intro2` for the cabinet, `?shot=flow` to see the snow pass through the central opening, and `?shot=flip` for the mid-turn hourglass flip. Screenshot mode freezes the action and does not grant cabinet unlocks.
+The first two screenshots show the eighth delivery in end six at Pine Lodge. The cover follows the approach during sweeping. The second frame catches the same stone dropping into the neck. Each frame is captured from a single instant in the browser. The other two views show a low delivery at the Ice Palace and the 12-team cup bracket. The cup uses the seeded play-in results. The regulation cap is eight stones per side. Snow exhaustion can shorten an end and a tied match triggers a full extra end. Use `?shot=intro2` for the cabinet, `?shot=flow` to see the snow pass through the central opening, and `?shot=flip` for the mid-turn hourglass flip. Screenshot mode freezes the action and does not grant cabinet unlocks.
 
 ## Architecture (`game/js/`)
 - `config.js` — Single source of truth for XZ coordinates, sink/friction parameters, 8 worlds, 5 AI skips, 6 presets, and tournament teams.
@@ -45,7 +45,7 @@ The four views in `shots.json` show a sweeping delivery down the long sheet at P
 - `input.js` — Keyboard + pointer drag-and-release aiming, spin, presets (`1-6`), and live sweeping (`Space` / mouse hold).
 - `audio.js` — Procedural WebAudio synthesizer (hearth crackle, glass pass, ice slide, sweeping, granite collision, glass resonance, sink chime, hourglass flip).
 - `ui.js` — Restrained miniature HUD, 3D brass base plaque sync, settings modal, end settlement breakdown, and 12-team bracket view.
-- `main.js` — Renderer assembly, state machine, live performance telemetry, and real-state screenshot modes (`?shot=cover|flip|play|delivery|cup|settle&seed=1`).
+- `main.js` — Renderer assembly, state machine, live performance telemetry, and real-state screenshot modes (`?shot=neck|sink|cover|flip|play|delivery|cup|settle&seed=1`).
 
 ## Run Locally (Zero Build Step, Zero Network)
 1. Open `game/index.html` directly in desktop Chrome (`file://`), or run:

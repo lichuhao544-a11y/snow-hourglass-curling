@@ -167,13 +167,15 @@
 
       // Snow mound projected from the actual 3D lower snowdrift height.
       const mapY=y=>44+(H.upperDeckY-y)*9.25;
-      const peakY=Math.max(154,Math.min(222,mapY(mound.position.y+mound.scale.y*peak)-12));
+      const closeReplay=document.body.classList.contains('neck-view');
+      const lift=closeReplay?18:0;
+      const peakY=Math.max(154,Math.min(222,mapY(mound.position.y+mound.scale.y*peak)-12))-lift;
       d.beginPath();
       d.moveTo(56,300);
       for(let px=-580;px<=580;px+=6){
         const wx=px/34;
         const surfY=mound.position.y+mound.scale.y*surface(wx,0);
-        const sy=Math.max(peakY,Math.min(296,mapY(surfY)-12+1.6*Math.sin(px*.11)));
+        const sy=Math.max(peakY,Math.min(296,mapY(surfY)-12-lift+1.6*Math.sin(px*.11)));
         d.lineTo(640+px,sy);
       }
       d.lineTo(1224,300);
@@ -191,7 +193,7 @@
       d.beginPath();
       for(let px=-520;px<=520;px+=8){
         const wx=px/34;
-        const sy=Math.max(peakY,Math.min(296,mapY(mound.position.y+mound.scale.y*surface(wx,0))-12));
+        const sy=Math.max(peakY,Math.min(296,mapY(mound.position.y+mound.scale.y*surface(wx,0))-12-lift));
         if(px===-520)d.moveTo(640+px,sy);else d.lineTo(640+px,sy);
       }
       d.stroke();
@@ -218,6 +220,10 @@
 
       // Thick, granular snow cascade pouring cleanly through the waist (legible as falling snow at 768px width).
       if(stream.visible){
+        d.save();
+        if(closeReplay){
+          d.translate(640,0);d.scale(1.39,1);d.translate(-640,0);
+        }
         const outerMist=d.createLinearGradient(640,42,640,peakY+30);
         outerMist.addColorStop(0,'rgba(224,242,255,0.48)');
         outerMist.addColorStop(0.55,'rgba(244,250,255,0.62)');
@@ -266,6 +272,7 @@
         splash.addColorStop(1,'rgba(235,246,255,0)');
         d.fillStyle=splash;
         d.fillRect(560,peakY-42,160,104);
+        d.restore();
       }
       d.restore();
     };

@@ -10,7 +10,7 @@ const env = vm.createContext({
 });
 env.window=env;
 env.addEventListener=()=>{};
-for (const file of ['config','rng','physics','rules','ai','assets','pineLodge','venues','equipment','assetLoader','camera','ui','main']) {
+for (const file of ['config','rng','physics','rules','ai','assets','pineLodge','venues','equipment','assetLoader','camera','ui','neckReplay','main']) {
   const name = __dirname+'/../game/js/'+file+'.js';
   vm.runInContext(fs.readFileSync(name,'utf8'),env,{filename:name});
 }
@@ -99,7 +99,8 @@ const panel={};
 env.document.getElementById=()=>null;
 Object.assign(game.hud,{el:{hudRoot:{style:{}}},updateIntroVisuals:noop,
   toggleModal:name=>{modal=name;}});
-for(const {name,query} of shots){
+// Also exercise the original follow preset independently of the R3 plates.
+for(const {name,query} of [...shots,{name:'follow regression',query:'?shot=cover&seed=1&level=0'}]){
   const params=new URLSearchParams(query);
   game.query={seed:params.get('seed')};
   game.levelIndex=Number(params.get('level'));
@@ -125,6 +126,8 @@ for(const {name,query} of shots){
     launches.push(input);
     return launch(input);
   };
+  env.document.body={classList:{add:noop}};
+  game.camera=camera.camera;
   game.setupScreenshotMode(shot);
   physics.launchStone=launch;
   const w=physics.world;
@@ -139,6 +142,28 @@ for(const {name,query} of shots){
       {config:cfg,el:{bracketContent:panel}},snapshot);
     assert.equal((panel.innerHTML.match(/class="b-card/g)||[]).length,11);
     assert.ok(snapshot.playIn.every(m=>m.winner));
+    continue;
+  }
+  if(shot==='neck'||shot==='sink'){
+    assert.equal(game.rules.match.currentEnd,6);
+    assert.equal(game.rules.match.endHistory.length,5);
+    if(shot==='neck'){
+      assert.equal(w.sunkHistory.length,0);
+      assert.ok(w.sweepActive && w.brushTrail.filter(p=>p.intensity>.6).length>10);
+      assert.equal(w.stones.at(-1).state,'active');
+      assert.equal(camera.mode,'coverA');
+      assert.equal(w.stones.length,8);
+      continue;
+    }
+    assert.equal(Math.round(100*w.snowLevel),53);
+    assert.equal(settled,7);
+    assert.equal(launches.length,8);
+    assert.equal(w.sunkHistory.length,1);
+    assert.equal(w.stones.at(-1).state,'sinking');
+    assert.equal(w.stones.at(-1).team,'player');
+    assert.ok(w.stones.at(-1).sinkAnimProgress>0&&w.stones.at(-1).sinkAnimProgress<.1);
+    assert.ok(board.filter(s=>s.team==='ai').length>=3&&board.filter(s=>s.team==='player').length>=3);
+    assert.ok(board.some(s=>s.z>cfg.SHEET.outerRingRadius&&s.z<cfg.SHEET.hogLineZ));
     continue;
   }
   assert.equal(settled,7);
